@@ -1820,9 +1820,27 @@ class E2iPlayerWidget(Screen):
             from Plugins.Extensions.IPTVPlayer.components.iptvtrailer import IPTVTrailer
             self.trailer = IPTVTrailer(self)
         self.stopAutoPlaySequencer()
-        self.trailer.start(item.name, self._rawRow(item))
+        self.trailer.start(item.name, self._rawRow(item), self._trailerCoverPath(item))
 
-    def playTrailer(self, urls, title, iconUrl=''):  # iconUrl: unused, the signature of IPTVTrailer
+    def _trailerCoverPath(self, item):
+        # the local file of the row's cover for the trailer's player (colour LCD); '' when it is not loaded, failed
+        # or only the host's default picture - IPTVTrailer then loads the trailer's YouTube picture
+        try:
+            iconUrl = item.iconimage
+            if not iconUrl or not self.iconMenager or self.iconMenager.isIconFailed(iconUrl):
+                return ''
+            try:
+                if iconUrl == self.host.getDefaulIcon({}):
+                    return ''
+            except Exception:
+                pass
+            return self.iconMenager.getIconPathFromAAueue(iconUrl) or ''
+        except Exception:
+            printExc()
+        return ''
+
+    def playTrailer(self, urls, title, coverPath=''):
+        # coverPath: the film's cover or the trailer's YouTube picture (colour LCD of the player)
         # like playVideo() without buffering, the watched / started marks and CH+/CH- zapping. urls: the links of the
         # resolver, best first; only exteplayer3 plays YouTube's separate audio / video (merge://) directly, the
         # other players get the first link with both in one stream
@@ -1839,7 +1857,7 @@ class E2iPlayerWidget(Screen):
         elif "standard" == player.value:
             self.session.openWithCallback(self.leaveTrailerPlayer, IPTVStandardMoviePlayer, url, title)
         else:
-            params = {'defaul_videomode': self.prevVideoMode, 'host_name': self.hostName,
+            params = {'defaul_videomode': self.prevVideoMode, 'host_name': self.hostName, 'cover_path': coverPath or '',
                       'external_sub_tracks': url.meta.get('external_sub_tracks', []), 'iptv_refresh_cmd': url.meta.get('iptv_refresh_cmd', '')}
             playerVal = 'eplayer'
             if "extgstplayer" == player.value:
