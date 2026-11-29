@@ -8002,3 +8002,22 @@ msgstr "Die Stream-Daten können nicht gelesen werden."
 
 msgid "Unsupported protocol."
 msgstr "Nicht unterstütztes Protokoll."
+
+msgid "TV picture in the menus (MiniTV)"
+msgstr "TV-Bild in den Menüs (MiniTV)"
+
+#, python-format
+msgid "No effect while \"%s\" is on"
+msgstr "Ohne Wirkung bei \"%s\""
+
+msgid "not installed (no chapters of local files)"
+msgstr "nicht installiert (keine Kapitel lokaler Dateien)"
+
+msgid "not installed (Byse: slower captcha check)"
+msgstr "nicht installiert (Byse: langsamere Captcha-Prüfung)"
+
+msgid "not installed (no image subtitles in exteplayer3)"
+msgstr "nicht installiert (keine Bild-Untertitel in exteplayer3)"
+
+msgid "not loadable"
+msgstr "nicht ladbar"

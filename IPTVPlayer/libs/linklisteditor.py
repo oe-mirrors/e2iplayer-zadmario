@@ -13,6 +13,7 @@ from Plugins.Extensions.IPTVPlayer.components.iptvplayerinit import TranslateTXT
 from Plugins.Extensions.IPTVPlayer.tools.iptvtools import printExc
 from Plugins.Extensions.IPTVPlayer.components.e2ivkselector import GetVirtualKeyboard
 from Plugins.Extensions.IPTVPlayer.components.iptvchoicebox import openSortChoiceBox, sortOrderTitle
+from Plugins.Extensions.IPTVPlayer.components import minitv
 
 ###################################################
 
@@ -51,28 +52,35 @@ except NameError:
 
 class LinkListEditorScreen(Screen):
     # RED delete, GREEN reorder rows, YELLOW move to group, BLUE sort A-Z / Z-A
-    skin = """
-    <screen name="LinkListEditorScreen" position="center,center" size="1120,650" title="Edit User Links">
-        <widget name="status" position="20,18" size="1080,30" font="Regular;24" halign="left" valign="center" transparent="1" />
-        <widget name="list" position="20,58" size="1080,502" itemHeight="36" scrollbarMode="showOnDemand" enableWrapAround="1" transparent="1" />
-        <widget name="hint" position="20,570" size="1080,28" font="Regular;22" halign="center" valign="center" foregroundColor="#00b0b0b0" transparent="1" />
-
-        <eLabel position="20,612" size="18,18" backgroundColor="#00f23d21" />
-        <widget name="key_red" position="45,605" size="220,30" font="Regular;24" halign="left" valign="center" transparent="1" />
-
-        <eLabel position="295,612" size="18,18" backgroundColor="#0031a500" />
-        <widget name="key_green" position="320,605" size="220,30" font="Regular;24" halign="left" valign="center" transparent="1" />
-
-        <eLabel position="570,612" size="18,18" backgroundColor="#00e5b243" />
-        <widget name="key_yellow" position="595,605" size="220,30" font="Regular;24" halign="left" valign="center" transparent="1" />
-
-        <eLabel position="845,612" size="18,18" backgroundColor="#000064c7" />
-        <widget name="key_blue" position="870,605" size="220,30" font="Regular;24" halign="left" valign="center" transparent="1" />
+    @staticmethod
+    def _buildSkin(layout=None):
+        # zad's classic look (favourites, download manager): colour keys with round icons on top, the
+        # count line under them, the list, the key hint small at the bottom. MiniTV (layout): a big
+        # zad window, the TV picture under the keys on the right, count line and list left of it
+        # (components/minitv.py)
+        if layout:
+            position, width, height, right, tvXML = layout['position'], layout['width'], layout['height'], layout['contentRight'], layout['xml']
+        else:
+            position, width, height, right, tvXML = 'center,center', 1120, 650, 1115, ''
+        return """
+    <screen name="LinkListEditorScreen" position="%s" size="%d,%d" title="Edit User Links">
+         %s
+         %s
+        <widget name="status" position="5,47" size="%d,23" font="Regular;20" halign="left" valign="center" transparent="1" backgroundColor="#00000000" />
+        <widget name="list" position="5,80" size="%d,%d" itemHeight="36" scrollbarMode="showOnDemand" enableWrapAround="1" transparent="1" />
+        <widget name="hint" position="5,%d" size="%d,25" font="Regular;20" halign="left" valign="center" foregroundColor="#00b0b0b0" transparent="1" />
     </screen>
-    """
+    """ % (position, width, height,
+           minitv.colorKeysRow(), tvXML,
+           right - 5,
+           right - 5, height - 80 - 40,
+           height - 33, right - 5)
 
     def __init__(self, session, manager):
+        self.skin = self._buildSkin(minitv.layout(top=47))  # TV frame under the colour keys
         Screen.__init__(self, session)
+        # always zad's own screen, like the favourites (an image skin's screen would hide MiniTV)
+        self.skinName = "_LinkListEditorScreen"
         self.manager = manager
         self.entries = []
         self.reorderMode = False

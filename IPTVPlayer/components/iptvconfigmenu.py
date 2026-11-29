@@ -75,6 +75,8 @@ config.plugins.iptvplayer.uchardetpath = ConfigText(default="", fixed_size=False
 # empty = found on its own (ffmpeg: /iptvplayer_rootfs, then PATH; qjs: PATH; curl-impersonate:
 # /usr/bin, /usr/local/bin, then PATH); a set path that is not executable is ignored as well
 config.plugins.iptvplayer.ffmpegpath = ConfigText(default="", fixed_size=False)
+# ffprobe (chapters of a local file in the player): empty = next to the ffmpeg path, then /usr/bin, then PATH
+config.plugins.iptvplayer.ffprobepath = ConfigText(default="", fixed_size=False)
 config.plugins.iptvplayer.qjspath = ConfigText(default="", fixed_size=False)
 config.plugins.iptvplayer.curlimpersonatepath = ConfigText(default="", fixed_size=False)
 config.plugins.iptvplayer.lsdirpath = ConfigText(default="", fixed_size=False)
@@ -226,6 +228,9 @@ config.plugins.iptvplayer.numOfCol = ConfigSelection(default="0", choices=[("1",
 
 config.plugins.iptvplayer.skin = ConfigSelection(default="auto", choices=GetSkinsList())
 config.plugins.iptvplayer.use_colors = ConfigYesNo(default=True)
+# MiniTV: settings, host selection, INFO, favourites, download manager, search history and E2iPlayer
+# info fill the screen and show the running TV picture in a TV frame (components/minitv.py)
+config.plugins.iptvplayer.minitv_menus = ConfigYesNo(default=False)
 
 #Pin code
 from Plugins.Extensions.IPTVPlayer.components.iptvpin import IPTVPinWidget
@@ -603,6 +608,11 @@ class ConfigMenu(ConfigBaseWidget):
             list.append(getConfigListEntry(_("Remember a host's pin until E2iPlayer is closed"), config.plugins.iptvplayer.host_pin_remember))
 
             list.append(getConfigListEntry(_("Skin"), config.plugins.iptvplayer.skin))
+            list.append(getConfigListEntry(_("TV picture in the menus (MiniTV)"), config.plugins.iptvplayer.minitv_menus))
+            if config.plugins.iptvplayer.disable_live.value:
+                # no service runs then, minitv.enabled() keeps MiniTV off; ConfigNothing: this
+                # settings list reads getCurrent()[1] on every row
+                list.append(getConfigListEntry("    " + _('No effect while "%s" is on') % _("Disable live at plugin start"), ConfigNothing()))
             list.append(getConfigListEntry(_("Use colors"), config.plugins.iptvplayer.use_colors))
             list.append(getConfigListEntry(_("Display thumbnails"), config.plugins.iptvplayer.showcover))
             if config.plugins.iptvplayer.showcover.value:
@@ -826,6 +836,7 @@ class ConfigMenu(ConfigBaseWidget):
             list.append(getConfigListEntry(_("%s path") % "uchardet", config.plugins.iptvplayer.uchardetpath))
             list.append(getConfigListEntry(_("%s path") % "lsdir", config.plugins.iptvplayer.lsdirpath))
             list.append(getConfigListEntry(_("%s path") % "ffmpeg", config.plugins.iptvplayer.ffmpegpath))
+            list.append(getConfigListEntry(_("%s path") % "ffprobe", config.plugins.iptvplayer.ffprobepath))
             list.append(getConfigListEntry(_("%s path") % "qjs", config.plugins.iptvplayer.qjspath))
             list.append(getConfigListEntry(_("%s path") % "curlimpersonate", config.plugins.iptvplayer.curlimpersonatepath))
             list.append(getConfigListEntry(_("MIPS floating point architecture"), config.plugins.iptvplayer.plarformfpuabi))

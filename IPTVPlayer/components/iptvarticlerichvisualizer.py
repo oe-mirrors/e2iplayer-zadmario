@@ -18,6 +18,7 @@ from Plugins.Extensions.IPTVPlayer.iptvdm.iptvdownloadercreator import Downloade
 from Plugins.Extensions.IPTVPlayer.components.cover import Cover, Cover3
 from Plugins.Extensions.IPTVPlayer.libs.pCommon import DescribeImageFile
 from Plugins.Extensions.IPTVPlayer.components.iconmenager import SaveInlinePicture, IconLogName
+from Plugins.Extensions.IPTVPlayer.components import minitv
 ###################################################
 
 ###################################################
@@ -38,7 +39,67 @@ from Tools.LoadPixmap import LoadPixmap
 class IPTVArticleRichVisualizer(Screen):
     MAX_RICH_DESC_ROW_NUM = 5
 
+    def __prepareMiniTvSkin(self, layout):
+        # MiniTV: a big zad window (image window frame and title bar) - title on top, description rows
+        # and text on the left, the TV picture top right and the cover under it (no clock: the cover
+        # needs the room). Real pixels of the desktop (minitv.px scales the HD numbers).
+        px = minitv.px
+        width, height, right = layout['width'], layout['height'], layout['contentRight']
+        frameW, frameH = minitv.size(withClock=False)
+        coverY = layout['frameY'] + frameH + px(10)
+        # "Trailer" goes centred under the cover as in zad's own layout
+        coverH = height - px(10) - coverY - (px(40) if self.withTrailer else 0)
+        coverW = int(coverH * 236 / 357)
+        coverX = layout['frameX'] + (frameW - coverW) // 2
+        spinX, spinY = coverX + (coverW - 64) // 2, coverY + (coverH - 16) // 2
+        skin = """
+                    <screen name="IPTVArticleRichVisualizerWidget" position="%s" size="%d,%d" title="Info...">
+                        %s
+                        <widget name="title" position="%d,%d"  zPosition="1" size="%d,%d"  font="Regular;%d" halign="center" valign="center"   transparent="1" backgroundColor="transparent" foregroundColor="#000E83F5" shadowColor="black" shadowOffset="-1,-1" />
+                        <widget name="cover"     zPosition="1" position="%d,%d"  size="%d,%d" alphatest="blend" borderWidth="2" borderColor="white" backgroundColor="black" />
+                        <widget name="spinner"   zPosition="3" position="%d,%d"  size="16,16"   transparent="1"  alphatest="blend" />
+                        <widget name="spinner_1" zPosition="2" position="%d,%d"  size="16,16"   transparent="1"  alphatest="blend" />
+                        <widget name="spinner_2" zPosition="2" position="%d,%d" size="16,16"   transparent="1"  alphatest="blend" />
+                        <widget name="spinner_3" zPosition="2" position="%d,%d" size="16,16"   transparent="1"  alphatest="blend" />
+                        <widget name="spinner_4" zPosition="2" position="%d,%d" size="16,16"   transparent="1"  alphatest="blend" />
+                """ % (layout['position'], width, height, layout['xml'],
+                       px(20), px(10), right - px(20), px(50), px(30),
+                       coverX, coverY, coverW, coverH,
+                       spinX, spinY, spinX, spinY, spinX + 16, spinY, spinX + 32, spinY, spinX + 48, spinY)
+        self.richDesc['row_label_x'] = px(20)
+        self.richDesc['row_label_w'] = px(190)
+        self.richDesc['row_text_x'] = px(215)
+        self.richDesc['row_text_w'] = right - px(215)
+        self.richDesc['row_y'] = px(80)
+        self.richDesc['row_h'] = px(30)
+        y = self.richDesc['row_y']
+        for idx in range(self.richDesc['rows_count']):
+            skin += """<widget name="dsc_label_%d" noWrap="1" position="%d,%d"  zPosition="1" size="%d,%d"  font="Regular;%d" halign="right" valign="center"   transparent="1" backgroundColor="transparent" foregroundColor="#000E83F5" shadowColor="black" shadowOffset="-1,-1" />""" % (idx + 1, self.richDesc['row_label_x'], y, self.richDesc['row_label_w'], self.richDesc['row_h'], px(20))
+            skin += """<widget name="dsc_text_%d"  noWrap="1" position="%d,%d"  zPosition="1" size="%d,%d"  font="Regular;%d" halign="left"  valign="center"   transparent="1" backgroundColor="transparent" foregroundColor="#00EFEFEF" shadowColor="black" shadowOffset="-1,-1" />""" % (idx + 1, self.richDesc['row_text_x'], y, self.richDesc['row_text_w'], self.richDesc['row_h'], px(20))
+            y += self.richDesc['row_h']
+        if y != self.richDesc['row_y']:
+            y += self.richDesc['row_h']
+        bottom = height - px(20)
+        skin += """<widget name="text"        position="%d,%d" zPosition="1" size="%d,%d" font="Regular;%d" halign="left"  valign="top"      transparent="1" backgroundColor="transparent" foregroundColor="#00EFEFEF" />""" % (px(20), y, right - px(20), bottom - y, px(26))
+        if self.richDesc['pages_count'] > 1:
+            self.richDesc['page_item_size'] = 16
+            self.richDesc['page_item_start_x'] = (right - self.richDesc['page_item_size'] * self.richDesc['pages_count']) // 2
+            self.richDesc['page_item_start_y'] = self.richDesc['row_y'] - 20
+            for idx in range(self.richDesc['pages_count']):
+                pageItemX = self.richDesc['page_item_start_x'] + idx * self.richDesc['page_item_size']
+                if 0 == idx:
+                    skin += """<widget name="page_marker" zPosition="3" position="%d,%d" size="%d,%d" transparent="1" alphatest="blend" />""" % (pageItemX, self.richDesc['page_item_start_y'], self.richDesc['page_item_size'], self.richDesc['page_item_size'])
+                skin += """<ePixmap zPosition="2" position="%d,%d" size="%d,%d" pixmap="%s" transparent="1" alphatest="blend" />\n""" % (pageItemX, self.richDesc['page_item_start_y'], self.richDesc['page_item_size'], self.richDesc['page_item_size'], GetIconDir('radio_button_off.png'))
+        if self.withTrailer:
+            skin += """<widget name="key_blue" position="%d,%d" zPosition="2" size="%d,%d" valign="center" halign="center" font="Regular;%d" transparent="1" foregroundColor="blue" />""" % (coverX, coverY + coverH + px(6), coverW, px(32), px(24))
+        skin += '</screen>'
+        self.skin = skin
+        self.skinName = "IPTVArticleRichVisualizerWidget"
+
     def __prepareSkin(self):
+        miniTvLayout = minitv.layout(withClock=False)
+        if miniTvLayout:
+            return self.__prepareMiniTvSkin(miniTvLayout)
         skin = """
                     <screen name="IPTVArticleRichVisualizerWidget" position="center,center" size="1050,625" title="Info...">
                         <widget name="title" position="5,10"  zPosition="1" size="1040,70"  font="Regular;30" halign="center" valign="center"   transparent="1" backgroundColor="transparent" foregroundColor="#000E83F5" shadowColor="black" shadowOffset="-1,-1" />
