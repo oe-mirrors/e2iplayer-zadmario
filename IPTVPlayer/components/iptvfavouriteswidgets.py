@@ -12,6 +12,7 @@ from Plugins.Extensions.IPTVPlayer.components.iptvmultipleinputbox import IPTVMu
 from Plugins.Extensions.IPTVPlayer.components.iptvlist import IPTVMainNavigatorList
 from Plugins.Extensions.IPTVPlayer.components.iptvlcd import infoSummaryIfWanted, lcdListText, lcdSetInfo
 from Plugins.Extensions.IPTVPlayer.components.iptvchoicebox import openSortChoiceBox
+from Plugins.Extensions.IPTVPlayer.components import minitv
 ###################################################
 
 ###################################################
@@ -186,9 +187,44 @@ class IPTVFavouritesMainWidget(Screen):
             sz_w - 135, # size title
             )
 
+    @staticmethod
+    def _miniTvSkin(layout):
+        # MiniTV: a big zad window (image window frame and title bar) - the colour keys stay on top,
+        # the TV picture under them on the right, the list ends left of it (components/minitv.py)
+        px = minitv.px
+        right, height = layout['contentRight'], layout['height']
+        return """
+        <screen name="IPTVFavouritesMainWidget" position="%s" title="%s" size="%d,%d">
+         %s
+         <ePixmap position="5,9"   zPosition="4" size="30,30" pixmap="%s" transparent="1" alphatest="on" />
+         <ePixmap position="255,9" zPosition="4" size="30,30" pixmap="%s" transparent="1" alphatest="on" />
+         <ePixmap position="505,9" zPosition="4" size="30,30" pixmap="%s" transparent="1" alphatest="on" />
+         <ePixmap position="755,9" zPosition="4" size="30,30" pixmap="%s" transparent="1" alphatest="on" />
+
+         <widget name="label_red"     position="45,9"  size="210,27" zPosition="5" valign="center" halign="left" backgroundColor="black" font="Regular;21" transparent="1" foregroundColor="white" shadowColor="black" shadowOffset="-1,-1" />
+         <widget name="label_green"   position="295,9" size="210,27" zPosition="5" valign="center" halign="left" backgroundColor="black" font="Regular;21" transparent="1" foregroundColor="white" shadowColor="black" shadowOffset="-1,-1" />
+         <widget name="label_yellow"  position="545,9" size="210,27" zPosition="5" valign="center" halign="left" backgroundColor="black" font="Regular;21" transparent="1" foregroundColor="white" shadowColor="black" shadowOffset="-1,-1" />
+         <widget name="label_blue"    position="795,9" size="210,27" zPosition="5" valign="center" halign="left" backgroundColor="black" font="Regular;21" transparent="1" foregroundColor="white" shadowColor="black" shadowOffset="-1,-1" />
+
+         <widget name="list"  position="5,80"  zPosition="2" size="%d,%d" scrollbarMode="showOnDemand" transparent="1"  backgroundColor="#00000000" enableWrapAround="1" />
+         <widget name="title" position="5,47"  zPosition="1" size="%d,23" font="Regular;20"             transparent="1"  backgroundColor="#00000000"/>
+        </screen>""" % (
+            layout['position'], _("Favourites manager"), layout['width'], height,
+            layout['xml'],
+            GetIconDir("red.png"), GetIconDir("green.png"), GetIconDir("yellow.png"), GetIconDir("blue.png"),
+            right - 5, height - 80 - px(10),
+            right - 10,
+        )
+
     def __init__(self, session):
         self.session = session
+        miniTvLayout = minitv.layout(top=47)  # under the colour keys (fixed pixels, y 9..36)
+        if miniTvLayout:
+            self.skin = self._miniTvSkin(miniTvLayout)
         Screen.__init__(self, session)
+        # always zad's own screen: image skins (MetrixHD) ship an IPTVFavouritesMainWidget screen made
+        # for python3's widgets (playerlogo, key_red...), which fails or stays empty here and hides MiniTV
+        self.skinName = "_IPTVFavouritesMainWidget"
 
         self.onShown.append(self.onStart)
         self.onClose.append(self.__onClose)

@@ -25,6 +25,7 @@ from Plugins.Extensions.IPTVPlayer.iptvdm.iptvlist import IPTVDownloadManagerLis
 from Plugins.Extensions.IPTVPlayer.iptvdm.downloaderhelpers import shellQuote
 ###################################################
 from Plugins.Extensions.IPTVPlayer.p2p3.manipulateStrings import ensure_str
+from Plugins.Extensions.IPTVPlayer.components import minitv
 ###################################################
 # FOREIGN import
 ###################################################
@@ -78,8 +79,38 @@ class IPTVDMWidget(Screen):
         # <widget render="Label" source="key_yellow" position="220,9" size="180,27" zPosition="5" valign="center" halign="left" backgroundColor="black" font="Regular;21" transparent="1" foregroundColor="white" shadowColor="black" shadowOffset="-1,-1" />
         # <widget render="Label" source="key_blue" position="630,9" size="140,27" zPosition="5" valign="center" halign="left" backgroundColor="black" font="Regular;21" transparent="1" foregroundColor="white" shadowColor="black" shadowOffset="-1,-1" />
 
+    @staticmethod
+    def _miniTvSkin(layout):
+        # MiniTV: a big zad window (image window frame and title bar) - the colour keys stay on top,
+        # the TV picture under them on the right, the list ends left of it (components/minitv.py)
+        px = minitv.px
+        right, height = layout['contentRight'], layout['height']
+        return """
+        <screen name="IPTVDMWidget" position="%s" title="%s" size="%d,%d">
+         %s
+         <ePixmap position="5,9"   zPosition="4" size="30,30" pixmap="%s" transparent="1" alphatest="on" />
+         <ePixmap position="180,9" zPosition="4" size="30,30" pixmap="%s" transparent="1" alphatest="on" />
+         <ePixmap position="385,9" zPosition="4" size="30,30" pixmap="%s" transparent="1" alphatest="on" />
+         <ePixmap position="590,9" zPosition="4" size="35,30" pixmap="%s" transparent="1" alphatest="on" />
+         <widget render="Label" source="key_red"    position="45,9"  size="140,27" zPosition="5" valign="center" halign="left" backgroundColor="black" font="Regular;21" transparent="1" foregroundColor="white" shadowColor="black" shadowOffset="-1,-1" />
+         <widget render="Label" source="key_green"  position="225,9" size="300,27" zPosition="5" valign="center" halign="left" backgroundColor="black" font="Regular;21" transparent="1" foregroundColor="white" shadowColor="black" shadowOffset="-1,-1" />
+         <widget render="Label" source="key_yellow" position="425,9" size="300,27" zPosition="5" valign="center" halign="left" backgroundColor="black" font="Regular;21" transparent="1" foregroundColor="white" shadowColor="black" shadowOffset="-1,-1" />
+         <widget render="Label" source="key_blue"   position="635,9" size="300,27" zPosition="5" valign="center" halign="left" backgroundColor="black" font="Regular;21" transparent="1" foregroundColor="white" shadowColor="black" shadowOffset="-1,-1" />
+         <widget name="list" position="5,100" zPosition="2" size="%d,%d" scrollbarMode="showOnDemand" transparent="0"  backgroundColor="#00000000" enableWrapAround="1" />
+         <widget name="titel" position="5,47" zPosition="1" size="%d,23" font="Regular;20" transparent="1"  backgroundColor="#00000000"/>
+        </screen>""" % (
+            layout['position'], _("%s download manager") % "E2iPlayer", layout['width'], height,
+            layout['xml'],
+            GetIconDir('red.png'), GetIconDir('green.png'), GetIconDir('yellow.png'), GetIconDir('blue.png'),
+            right - 5, height - 100 - px(10),
+            right - 10,
+        )
+
     def __init__(self, session, downloadmanager):
         self.session = session
+        miniTvLayout = minitv.layout(top=47)  # under the colour keys (fixed pixels, y 9..36)
+        if miniTvLayout:
+            self.skin = self._miniTvSkin(miniTvLayout)
         Screen.__init__(self, session)
 
         self.currentService = self.session.nav.getCurrentlyPlayingServiceReference()

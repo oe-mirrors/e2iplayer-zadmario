@@ -20,6 +20,7 @@ from Components.MenuList import MenuList
 
 from Plugins.Extensions.IPTVPlayer.components.e2ivkselector import GetVirtualKeyboard
 from Plugins.Extensions.IPTVPlayer.components.iptvlcd import infoSummaryIfWanted, lcdFollowList, lcdListText, lcdSetInfo
+from Plugins.Extensions.IPTVPlayer.components import minitv
 from Tools.NumericalTextInput import NumericalTextInput
 
 try:
@@ -143,29 +144,40 @@ def writeHistoryFile(path, entries, reverseForWrite=False):
 
 class SearchHistoryEditor(Screen):
 
-    skin = """
-    <screen name="SearchHistoryEditor" position="center,center" size="1200,700" title="Search History">
-        <widget name="status" position="20,18" size="1160,30" font="Regular;24" halign="left" valign="center" transparent="1" />
-        <widget name="list" position="20,58" size="1160,587" %s scrollbarMode="showOnDemand" transparent="1" />
-
-        <eLabel position="20,662" size="18,18" backgroundColor="#00f23d21" />
-        <widget name="key_red" position="45,655" size="210,30" font="Regular;24" halign="left" valign="center" transparent="1" />
-
-        <eLabel position="252,662" size="18,18" backgroundColor="#0031a500" />
-        <widget name="key_green" position="277,655" size="210,30" font="Regular;24" halign="left" valign="center" transparent="1" />
-
-        <eLabel position="484,662" size="18,18" backgroundColor="#00e5b243" />
-        <widget name="key_yellow" position="509,655" size="210,30" font="Regular;24" halign="left" valign="center" transparent="1" />
-
-        <eLabel position="716,662" size="18,18" backgroundColor="#000064c7" />
-        <widget name="key_blue" position="741,655" size="210,30" font="Regular;24" halign="left" valign="center" transparent="1" />
-
-        <widget name="key_menu" position="948,655" size="235,30" font="Regular;24" halign="left" valign="center" transparent="1" />
+    @staticmethod
+    def _buildSkin(layout=None):
+        # zad's classic look (favourites, download manager): colour keys with round icons on top,
+        # the status line under them, the list, MENU's meaning in a small line at the bottom.
+        # MiniTV (layout): a big zad window, the TV picture under the keys on the right, status and
+        # list left of it (components/minitv.py)
+        if layout:
+            position, width, height, right = layout['position'], layout['width'], layout['height'], layout['contentRight']
+            tvXML = layout['xml']
+            # the status line "Entries | Sort | Status | Jump target" has to fit left of the TV picture
+            statusFont = 20 if right >= 900 else 16
+        else:
+            position, width, height, right, tvXML, statusFont = 'center,center', 1200, 700, 1195, '', 20
+        listAttrs = 'font="Regular;32" itemHeight="44"' if hasattr(eListbox, 'setFont') else ''  # DreamOS: eListbox has no setFont
+        return """
+    <screen name="SearchHistoryEditor" position="%s" size="%d,%d" title="Search History">
+         %s
+         %s
+        <widget name="status" position="5,47" size="%d,23" font="Regular;%d" halign="left" valign="center" transparent="1" backgroundColor="#00000000" />
+        <widget name="list" position="5,80" size="%d,%d" %s scrollbarMode="showOnDemand" enableWrapAround="1" transparent="1" />
+        <widget name="key_menu" position="5,%d" size="%d,25" font="Regular;20" halign="left" valign="center" foregroundColor="#00b0b0b0" transparent="1" />
     </screen>
-    """ % ('font="Regular;32" itemHeight="44"' if hasattr(eListbox, 'setFont') else '')  # DreamOS: eListbox has no setFont
+    """ % (position, width, height,
+           minitv.colorKeysRow(), tvXML,
+           right - 5, statusFont,
+           right - 5, height - 80 - 40, listAttrs,
+           height - 33, right - 5)
 
     def __init__(self, session, historyFile, reverseForDisplay=True, reverseForWrite=True):
+        self.skin = self._buildSkin(minitv.layout(top=47))  # TV frame under the colour keys
         Screen.__init__(self, session)
+        # always zad's own screen: image skins (MetrixHD) ship a SearchHistoryEditor screen made for
+        # python3, which would replace this layout and hide MiniTV
+        self.skinName = "_SearchHistoryEditor"
 
         self.historyFile = toUnicode(historyFile)
         self.reverseForDisplay = bool(reverseForDisplay)

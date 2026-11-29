@@ -20,7 +20,7 @@ from Plugins.Extensions.IPTVPlayer.tools.iptvtools import printDBG, printExc, Ge
                                                           GetE2VideoPolicy, SetE2VideoPolicy, GetDefaultLang, GetPolishSubEncoding, E2PrioFix, iptv_system, \
                                                           GetE2AudioCodecMixOption, SetE2AudioCodecMixOption, CreateTmpFile, GetTmpDir, IsExecutable, MapUcharEncoding, \
                                                           GetE2VideoModeChoices, GetE2VideoMode, SetE2VideoMode, StripColorCodes, \
-                                                          ExtePlayer3Cap, ExtePlayer3Version
+                                                          ExtePlayer3Cap, ExtePlayer3Version, GetFFprobePath
 from Plugins.Extensions.IPTVPlayer.tools.iptvsubtitles import IPTVSubtitlesHandler, IPTVEmbeddedSubtitlesHandler
 from Plugins.Extensions.IPTVPlayer.tools.iptvmoviemetadata import IPTVMovieMetaDataHandler
 from Plugins.Extensions.IPTVPlayer.components.iptvplayerinit import TranslateTXT as _
@@ -1760,7 +1760,8 @@ class IPTVExtMoviePlayer(Screen):
     # how far before the chapter start a jump may land (the key frame before it, one GOP: 6 s seen)
     CHAPTER_JUMP_SLACK = 10
     DESCRIPTION_MAX_BYTES = 64 * 1024
-    CHAPTERS_PROBE_CMD = '/usr/bin/ffprobe -v quiet -print_format json -show_chapters "%s"'
+    # ffprobe from GetFFprobePath() (settings "ffprobe path", next to ffmpeg, /usr/bin, PATH)
+    CHAPTERS_PROBE_CMD = '"%s" -v quiet -print_format json -show_chapters "%s"'
 
     def _chapterFilePath(self, location):
         # the file the player reads when it is one here: a download or the buffer file
@@ -1807,8 +1808,12 @@ class IPTVExtMoviePlayer(Screen):
         path = self._chapterFilePath(self.fileSRC)
         if self.chapters or not path or path.endswith('/.iptv_buffering.flv') or self.chapterProbe is not None:
             return
+        ffprobe = GetFFprobePath()
+        if not ffprobe:
+            printDBG('IPTVExtMoviePlayer.probeFileChapters no ffprobe')
+            return
         try:
-            self.chapterProbe = iptv_system(self.CHAPTERS_PROBE_CMD % shellQuote(path), self._fileChaptersProbed)
+            self.chapterProbe = iptv_system(self.CHAPTERS_PROBE_CMD % (ffprobe, shellQuote(path)), self._fileChaptersProbed)
         except Exception:
             printExc()
             self.chapterProbe = None

@@ -404,6 +404,22 @@ def GetFFmpegPath():
     return 'ffmpeg'
 
 
+def GetFFprobePath():
+    # chapters of a local file in the player: the set path, else the ffprobe next to the ffmpeg in use
+    # (static builds like johnvansickle's ship both in one folder), else /usr/bin, else PATH; '' = none
+    path = _configuredToolPath('ffprobepath')
+    if path:
+        return path
+    ffmpeg = GetFFmpegPath()
+    if '/' in ffmpeg:
+        nextToFFmpeg = os.path.join(os.path.dirname(ffmpeg), 'ffprobe')
+        if IsExecutable(nextToFFmpeg):
+            return nextToFFmpeg
+    if IsExecutable('/usr/bin/ffprobe'):
+        return '/usr/bin/ffprobe'
+    return Which('ffprobe') or ''
+
+
 def GetQjsPath():
     # QuickJS-ng "qjs" or '' when there is none (duktape is used then)
     return _configuredToolPath('qjspath') or Which('qjs')

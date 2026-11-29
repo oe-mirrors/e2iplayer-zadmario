@@ -11,6 +11,7 @@ from Plugins.Extensions.IPTVPlayer.components.iptvdirbrowser import IPTVDirector
 from Plugins.Extensions.IPTVPlayer.components.iptvplayerinit import TranslateTXT as _
 from Plugins.Extensions.IPTVPlayer.components.e2ivkselector import GetVirtualKeyboard, GetNumericKeyboard
 from Plugins.Extensions.IPTVPlayer.components.iptvlcd import setupSummaryIfWanted
+from Plugins.Extensions.IPTVPlayer.components import minitv
 ###################################################
 from Plugins.Extensions.IPTVPlayer.p2p3.pVer import isPY2
 if not isPY2():
@@ -87,8 +88,42 @@ class ConfigBaseWidget(Screen, ConfigListScreen):
                         width - 20, font,
                         width - 20, font)
 
+    @staticmethod
+    def _miniTvSkin(layout):
+        # MiniTV: a big zad window (image window frame and title bar), the keys on top and the list
+        # on the left as usual, the TV picture with the clock top right (components/minitv.py)
+        px = minitv.px
+        font, listFont, itemHeight = {1.0: (22, 20, 28), 1.5: (28, 27, 38), 2.0: (37, 36, 50)}[minitv.scale()]
+        if hasattr(eListbox, 'setFont'):
+            listAttrs = 'itemHeight="%d" font="Regular;%d"' % (itemHeight, listFont)
+        else:
+            listAttrs = ''
+        left, right = px(10), layout['contentRight']
+        listY = px(50)
+        return """
+        <screen position="%s" size="%d,%d" title="" >
+            <widget name="config"    position="%d,%d" size="%d,%d" %s zPosition="1" transparent="1" scrollbarMode="showOnDemand" enableWrapAround="1" />
+            <widget name="key_red"   position="%d,%d" zPosition="2" size="%d,%d" valign="center" halign="left"   font="Regular;%d" transparent="1" foregroundColor="red" />
+            <widget name="key_ok"    position="%d,%d" zPosition="2" size="%d,%d" valign="center" halign="center" font="Regular;%d" transparent="1" foregroundColor="white" />
+            <widget name="key_green" position="%d,%d" zPosition="2" size="%d,%d" valign="center" halign="right"  font="Regular;%d" transparent="1" foregroundColor="green" />
+            <widget name="key_blue"    position="0,0" zPosition="2" size="%d,%d" valign="center" halign="right"  font="Regular;%d" transparent="1" foregroundColor="green" />
+            <widget name="key_yellow"  position="0,0" zPosition="2" size="%d,%d" valign="center" halign="right"  font="Regular;%d" transparent="1" foregroundColor="green" />
+            %s
+        </screen>""" % (
+            layout['position'], layout['width'], layout['height'],
+            left, listY, right - left, layout['height'] - listY - px(10), listAttrs,
+            left, px(10), right - left, px(35), font,
+            left, px(10), right - left, px(35), font,
+            left, px(10), right - left, px(35), font,
+            right - left, px(35), font,
+            right - left, px(35), font,
+            layout['xml'])
+
     def __init__(self, session):
         printDBG("ConfigBaseWidget.__init__ -------------------------------")
+        miniTvLayout = minitv.layout()
+        if miniTvLayout:
+            self.skin = self._miniTvSkin(miniTvLayout)
         Screen.__init__(self, session)
 
         self.onChangedEntry = []

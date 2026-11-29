@@ -5,6 +5,7 @@ from Components.config import config
 from Components.Label import Label
 from enigma import ePoint, getDesktop
 from Plugins.Extensions.IPTVPlayer.components.cover import Cover3
+from Plugins.Extensions.IPTVPlayer.components import minitv
 from Plugins.Extensions.IPTVPlayer.components.iptvplayerinit import TranslateTXT as _
 from Plugins.Extensions.IPTVPlayer.tools.iptvtools import GetAvailableIconSize, GetIconDir, GetIPTVPlayerVerstion, printDBG, printExc
 from Screens.ChoiceBox import ChoiceBox
@@ -54,6 +55,29 @@ class PlayerSelectorWidget(Screen):
         markerHeight = 45 + iconSize
         disWidth = int(iconSize / 4)
         disHeight = int(iconSize / 4)
+        # the window has to fit the screen: fixed rows/columns with big icons made it larger (HD with
+        # 135 icons: 4 rows 744 high, 8 columns 1361 wide) - cut down, the rest goes on more pages.
+        # 60 x 120 left for the image skin's window frame and title bar.
+        desktop = getDesktop(0).size()
+        numOfCol = max(1, min(numOfCol, int((desktop.width() - 60 - 2 * offsetCoverX + disWidth) / (iconSize + disWidth))))
+        numOfRow = max(1, min(numOfRow, int((desktop.height() - 120 - offsetCoverY - offsetCoverX + disHeight) / (iconSize + disHeight))))
+        # MiniTV: the zad window (image window frame and title bar) sized to the grid as without
+        # MiniTV, plus the TV frame column on the right; at most the size of zad's big windows -
+        # columns and rows cut down so it fits (more pages instead)
+        miniTv = minitv.layout()
+        if miniTv:
+            maxW, maxH = minitv.maxWindowSize()
+            sideW = minitv.sideWidth()
+            stepX, stepY = iconSize + disWidth, iconSize + disHeight
+            maxCols = max(1, int((maxW - sideW - 2 * offsetCoverX + disWidth) / stepX))
+            maxRows = max(1, int((maxH - offsetCoverY - offsetCoverX + disHeight) / stepY))
+            numOfCol, numOfRow = min(numOfCol, maxCols), min(numOfRow, maxRows)
+            gridW = offsetCoverX + stepX * numOfCol + offsetCoverX - disWidth
+            gridH = offsetCoverY + stepY * numOfRow + offsetCoverX - disHeight
+            # a narrow grid (few hosts) still gets room for the window title; the grid is centred then
+            areaW = max(gridW, minitv.px(330))
+            offsetCoverX += (areaW - gridW) // 2
+            miniTv = minitv.layout(width=areaW + sideW, height=max(gridH, minitv.px(10) + minitv.size()[1] + minitv.px(20)))
         offsetMarkerX = int(offsetCoverX - (markerWidth - iconSize) / 2)
         offsetMarkerY = int(offsetCoverY - (markerHeight - iconSize) / 2)
         tmpX = iconSize + disWidth
@@ -78,9 +102,29 @@ class PlayerSelectorWidget(Screen):
         self.lastSelection = PlayerSelectorWidget.LAST_SELECTION.get(self.groupName, 0)
         self.calcDisplayVariables()
         self.pageItemSize = 16
-        self.pageItemStartX = int((offsetCoverX + tmpX * numOfCol + offsetCoverX - disWidth - self.numOfPages * self.pageItemSize) / 2)
-        self.pageItemStartY = 40
-        skin = """
+        if miniTv:
+            self.pageItemStartX = int((miniTv['contentRight'] - self.numOfPages * self.pageItemSize) / 2)
+            self.pageItemStartY = 40
+            skin = """
+            <screen name="PlayerSelectorWidget" position="%s" title="E2iPlayer %s" size="%d,%d" backgroundColor="#40000000">
+            %s
+            <widget name="statustext" position="0,0" zPosition="1" size="%d,50" font="Regular;%d" halign="center" valign="center" transparent="1"/>
+            <widget name="marker" zPosition="2" position="%d,%d" size="%d,%d" transparent="1" alphatest="blend" />
+            <widget name="page_marker" zPosition="3" position="%d,%d" size="%d,%d" transparent="1" alphatest="blend" />
+            <widget name="menu" zPosition="3" position="%d,10" size="70,30" transparent="1" alphatest="blend" />""" % (
+                miniTv['position'], GetIPTVPlayerVerstion(), miniTv['width'], miniTv['height'],
+                miniTv['xml'],
+                miniTv['contentRight'], font,
+                offsetMarkerX, offsetMarkerY, markerWidth, markerHeight,
+                self.pageItemStartX, self.pageItemStartY, self.pageItemSize, self.pageItemSize,
+                miniTv['contentRight'] - 70,
+            )
+        else:
+            skin = None
+        if skin is None:
+            self.pageItemStartX = int((offsetCoverX + tmpX * numOfCol + offsetCoverX - disWidth - self.numOfPages * self.pageItemSize) / 2)
+            self.pageItemStartY = 40
+            skin = """
             <screen name="PlayerSelectorWidget" position="center,center" title="E2iPlayer %s" size="%d,%d" backgroundColor="#40000000">
             <widget name="statustext" position="0,0" zPosition="1" size="%d,50" font="Regular;%d" halign="center" valign="center" transparent="1"/>
             <widget name="marker" zPosition="2" position="%d,%d" size="%d,%d" transparent="1" alphatest="blend" />

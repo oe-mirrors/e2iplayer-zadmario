@@ -44,10 +44,11 @@ from Components.Pixmap import Pixmap
 from Plugins.Extensions.IPTVPlayer.components.iptvplayerinit import TranslateTXT as _
 from Plugins.Extensions.IPTVPlayer.components.iptvlist import IPTVListComponentBase
 from Plugins.Extensions.IPTVPlayer.components.e2ivk import GetVKTier, _s, toNative, colorKeySkin
+from Plugins.Extensions.IPTVPlayer.components import minitv
 from Plugins.Extensions.IPTVPlayer.tools.iptvtools import (
     printDBG, printExc, iptv_system, eConnectCallback, formatBytes, GetImageName,
     GetIPTVPlayerVersion, GetIPTVPlayerComitStamp, GetShortPythonVersion,
-    GetConfigDir, GetTmpDir, GetDebugLogPath, GetFFmpegPath, GetQjsPath, GetLsdirPath, GetBinDir, GetPluginDir,
+    GetConfigDir, GetTmpDir, GetDebugLogPath, GetFFmpegPath, GetFFprobePath, GetQjsPath, GetLsdirPath, GetBinDir, GetPluginDir,
     IsExecutable, Which, defaultToolPath,
 )
 ###################################################
@@ -100,13 +101,14 @@ _PROBE_SCRIPT = (
     'echo "@@lsdir";       [ -x "$LS" ] && r 1 "$LS" --version; p "$LS"; '
     'echo "@@f4mdump";     [ -x "$F4" ] && r 1 "$F4"; p "$F4"; '
     'echo "@@ffmpeg";      [ -x "$FF" ] && r 1 "$FF" -version; p "$FF"; '
+    'echo "@@ffprobe";     [ -x "$FP" ] && r 1 "$FP" -version; p "$FP"; '
     'echo "@@wget";        [ -x "$WG" ] && r 1 "$WG" --version; p "$WG"; '
     'echo "@@curl";        C=$(w curl); [ "$C" != "-" ] && r 1 "$C" --version; echo "$C"; '
     'echo "@@curlimp";     [ -x "$CI" ] && r 1 "$CI" --version; p "$CI"; '
     'echo "@@e2ipow";      [ -x "$EW" ] && r 1 "$EW" --version; p "$EW"; '
     'echo "@@rtmpdump";    [ -x "$RT" ] && r 5 "$RT" --help; p "$RT"; '
     'echo "@@exteplayer3"; [ -x "$EP" ] && r 2 "$EP"; p "$EP"; '
-    'echo "@@extpng";      E=/usr/lib/exteplayer3png.so; [ -f "$E" ] && echo "$E" || echo "-"; '
+    'echo "@@extpng";      E=-; for L in /usr/lib/exteplayer3png.so /lib/exteplayer3png.so; do [ -f "$L" ] && E=$L && break; done; echo "$E"; '
     'echo "@@gstplayer";   [ -x "$GP" ] && r 2 "$GP"; p "$GP"; '
     'echo "@@gstplayer2";  C=$(w gstplayer2); [ "$C" != "-" ] && r 2 "$C"; echo "$C"; '
     'echo "@@duktape";     D=/tmp/.e2i_dukver.js; '
@@ -173,6 +175,7 @@ def _probeToolPaths():
         paths[var] = path
     paths['LS'] = GetLsdirPath()  # the one local media and the folder browser run
     paths['FF'] = _executable(GetFFmpegPath())
+    paths['FP'] = GetFFprobePath()
     paths['QJ'] = GetQjsPath()
     paths['EW'] = _executable('e2ipow')  # urlparser runs it from PATH
     try:
@@ -403,12 +406,27 @@ class _SystemInfo(object):
     def _ifdsrcState(self, pkg):
         # gstplayer only buffers via ifd:// with this GStreamer plugin: the opkg package, or the file
         # the setup / a feed install puts there
+        path = ''
+        for candidate in ('/usr/lib/gstreamer-1.0/libgstifdsrc.so', '/usr/lib64/gstreamer-1.0/libgstifdsrc.so'):
+            if os.path.isfile(candidate):
+                path = candidate
+                break
         if pkg:
-            return pkg[0].split(" - ", 1)[-1]
-        path = "/usr/lib/gstreamer-1.0/libgstifdsrc.so"
-        if os.path.isfile(path):
-            return "%s (%s)" % (_("installed"), path)
-        return _("not installed")
+            state = pkg[0].split(" - ", 1)[-1]
+        elif path:
+            state = "%s (%s)" % (_("installed"), path)
+        else:
+            return _("not installed")
+        # GStreamer >= 1.14 finds a plugin only by gst_plugin_<file name>_get_desc; builds declared as
+        # "plugin" export gst_plugin_plugin_get_desc and get blacklisted (as python3's GetGstIfdSrc)
+        try:
+            with open(path, 'rb') as f:
+                data = f.read()
+            if not any(symbol in data for symbol in (b'gst_plugin_ifdsrc_get_desc', b'gst_plugin_desc\x00')):
+                state = "%s (%s)" % (state, _("not loadable"))
+        except Exception:
+            pass
+        return state
 
     def _moduleVersion(self, name, oldVersionAttr=""):
         # oldVersionAttr: where old releases keep the version (Pillow < 6: PILLOW_VERSION)
@@ -625,7 +643,7 @@ class _SystemInfo(object):
         out.append(row("lsdir", lsdir_val(_("not installed (no local media / folder browser)"))))
         out.append(row("f4mdump", banner("f4mdump", _("not installed (no HDS/F4M streams)"))))
         out.append(row("curl-impersonate", path_val("curlimp", _("not installed (sites with bot protection may fail)"))))
-        out.append(row("e2ipow", path_val("e2ipow", notInstalled)))
+        out.append(row("e2ipow", path_val("e2ipow", _("not installed (Byse: slower captcha check)"))))
         imp = self._impersonateState()
         if imp:
             out.append(row("  " + _("as Chrome this session"), imp))
@@ -636,6 +654,7 @@ class _SystemInfo(object):
         out.append("")
         out.append("--- " + _("other binaries") + " ---")
         out.append(row("ffmpeg", path_val("ffmpeg", _("not installed (no DASH / ffmpeg downloads)"))))
+        out.append(row("ffprobe", path_val("ffprobe", _("not installed (no chapters of local files)"))))
         out.append(row("wget", path_val("wget", _("not installed (no file, cover or subtitle downloads)"))))
         out.append(row("curl", path_val("curl", _("not installed (wget is used)"))))
         out.append(row("rtmpdump", path_val("rtmpdump", _("not installed (no RTMP downloads)"), "rtmpdump")))
@@ -644,7 +663,7 @@ class _SystemInfo(object):
         out.append(row("exteplayer3", ver_line("exteplayer3", playerMissing)))
         if tool("exteplayer3")[1]:
             # the PNG subtitle renderer of exteplayer3 (a library: shown with its path, no version)
-            out.append(row("exteplayer3png.so", path_val("extpng", notInstalled)))
+            out.append(row("exteplayer3png.so", path_val("extpng", _("not installed (no image subtitles in exteplayer3)"))))
         out.append(row("gstplayer", ver_line("gstplayer", playerMissing)))
         out.append(row("gstplayer2", ver_line("gstplayer2", playerMissing)))
         out.append(row("gst-ifdsrc", self._ifdsrcState(sections.get("ifdsrc") or [])))
@@ -828,13 +847,23 @@ class IPTVPlayerInfoView(_SystemInfo, Screen):
         keysY = _s(10, scale)
         x, y = _s(20, scale), keysY + _s(30, scale) + _s(16, scale)
         w, h = width - 2 * x, height - y - _s(12, scale)
+        # MiniTV: a big zad window (image window frame and title bar), the colour keys on top, the
+        # pages left of the TV picture under them (components/minitv.py)
+        miniTv = minitv.layout(top=y)
+        if miniTv:
+            width, height = miniTv['width'], miniTv['height']
+            w, h = miniTv['contentRight'] - x, height - y - _s(12, scale)
         # whole list rows in the System page
         self.rowHeight = _s(30, scale)
         h = h // self.rowHeight * self.rowHeight
         self.fontSize = _s(20, scale)
         self.labelW = _s(230, scale)
 
-        skinTab = ['<screen position="center,center" size="%d,%d" title="E2iPlayer">' % (width, height)]
+        if miniTv:
+            skinTab = ['<screen position="%s" size="%d,%d" title="E2iPlayer">' % (miniTv['position'], width, height),
+                       miniTv['xml']]
+        else:
+            skinTab = ['<screen position="center,center" size="%d,%d" title="E2iPlayer">' % (width, height)]
         for slotIdx, color in enumerate(self.COLOR_KEYS):
             skinTab.append(colorKeySkin(color, slotIdx, keysY, scale))
         skinTab.append('<widget name="about" position="%d,%d" size="%d,%d" font="Regular;%d" halign="center" transparent="1" backgroundColor="#00000000" />' % (x, y, w, h, self.fontSize))
