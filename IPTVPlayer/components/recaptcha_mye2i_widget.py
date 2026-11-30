@@ -103,6 +103,7 @@ class UnCaptchaReCaptchaMyE2iWidget(Screen):
     SERVER_STATUS_MESSAGES = (
         _("MyE2i extension is outdated - please update it."),
         _("MyE2i debug snapshot received - see the debug log."),
+        _("MyE2i sent the result of an older job - start the job again."),
     )
 
     def __init__(self, session, title, sitekey, referer, captchaType, captchaAction='', captchaData=''):
