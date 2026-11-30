@@ -273,9 +273,28 @@ class ThreadedServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
     allow_reuse_address = True
 
 
+def _job_id(url):
+    """the job id ("_sep_c=" in the fragment) of a job page address, '' when it names none"""
+    match = re.search(r'#e2it[a-z]+_sep_c=([^&]+)', url or '')
+    return match.group(1) if match else ''
+
+
+def result_job_id(token):
+    """the job id of the page a browser result came from (CF / COOKIES / NAV: base64 JSON with its "url"),
+    '' when the result names none (a captcha token)"""
+    try:
+        data = json.loads(base64.b64decode(token))
+    except Exception:
+        return ''
+    url = data.get('url') if isinstance(data, dict) else None
+    return _job_id(url) if url else ''
+
+
 def redirect_handler_factory(url, token='', pin=''):
 
     minVersion = MIN_EXTENSION_VERSION
+    # a tab of an earlier job (another site) can still send its result - only this job's result counts
+    jobId = _job_id(url)
     if 'e2itcf' in url:
         job_type = 'cloudflare'
     elif 'e2itck' in url:
@@ -458,6 +477,12 @@ def redirect_handler_factory(url, token='', pin=''):
                 self._reply(self.path)
                 token = self._query().get('token', [None])[0]
                 if token is not None:
+                    resultJob = result_job_id(token)
+                    if jobId and resultJob and resultJob != jobId:
+                        print('[MyE2i-Browser] result of an older job ignored (job %s, this job %s)' % (resultJob, jobId))
+                        sys.stdout.flush()
+                        updateStatus('status', 'MyE2i sent the result of an older job - start the job again.')
+                        return
                     updateStatus('captcha_result', token)
                 return
             if route == '/debug':
