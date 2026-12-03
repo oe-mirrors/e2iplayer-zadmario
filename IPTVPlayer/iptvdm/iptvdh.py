@@ -191,6 +191,11 @@ class DMHelper:
         return DMHelper.hlsdlVersionInHelp(DMHelper.hlsdlHelpText()) >= (0, 34)
 
     @staticmethod
+    def hlsdlDecodesPixelPng():
+        # hlsdl 0.41+ decodes PNG segments with the MPEG-TS in their pixels ("KWP1" header / "kwLn" chunk) itself
+        return DMHelper.hlsdlVersionInHelp(DMHelper.hlsdlHelpText()) >= (0, 41)
+
+    @staticmethod
     def GET_FFMPEG_PATH():
         return GetFFmpegPath()
 

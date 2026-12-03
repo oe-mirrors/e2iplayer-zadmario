@@ -74,6 +74,9 @@ import datetime
 ###################################################
 
 
+MANIFEST_MAX_BYTES = 4 * 1024 * 1024
+
+
 def manifestIsLive(url, getPage=None):
     # whether an HLS / DASH source is live, from its own playlist: a DASH manifest of type "dynamic", an HLS media
     # playlist without #EXT-X-ENDLIST (a master playlist: its first variant); None when it cannot be read.
@@ -87,9 +90,14 @@ def manifestIsLive(url, getPage=None):
     url = str(url)
     for _step in range(2):
         try:
-            sts, data = getPage(url, {'header': header, 'return_data': True, 'timeout': 15})
+            # never more than a playlist: a media file behind the url (a link whose parts became files) was read
+            # whole into enigma2's memory, 1.9 GB of ARTE film -> out of memory
+            sts, data = getPage(url, {'header': header, 'return_data': True, 'timeout': 15, 'max_data_size': MANIFEST_MAX_BYTES})
         except Exception:
             printExc()
+            return None
+        if sts and data and len(data) >= MANIFEST_MAX_BYTES:
+            # cut off: no playlist, or not all of it (its end mark may be missing)
             return None
         data = strDecode(data) if sts and data else ''
         if '<MPD' in data[:4096]:
@@ -117,6 +125,11 @@ class FFMPEGDownloader(BaseDownloader, SidecarMixin):
     # reached - ffmpeg's segment-summed duration and its final time= often differ
     # by a segment, so an exact match must not be required
     DURATION_COMPLETE_RATIO = 0.97
+    # a clean exit (code 0) may lose ffmpeg's final progress line: the last one plus speed x max(1, seconds since
+    # it) also counts - only while that line is at most this many seconds old (else the download had stalled)
+    PROGRESS_EXTRAPOLATE_SECS = 3
+    # ... and only when that line is already this close to the end (box: 96.9 % at 167x)
+    PROGRESS_EXTRAPOLATE_MIN_RATIO = 0.95
 
     # ffmpeg output lines written to the debug log after the stream mapping (before it every line is logged);
     # ERROR_SPAM lines repeat per packet or per retry and are never logged, each distinct error line is logged
@@ -156,6 +169,9 @@ class FFMPEGDownloader(BaseDownloader, SidecarMixin):
         self.headerReceived = False
         self.loggedErrors = set()
         self.speedFromProgress = False  # ffmpeg's progress line gave a speed (bitrate x speed)
+        self.progressSpeed = 0.0  # speed factor of the last progress line (speed=167x), for _looksComplete
+        self.progressTime = None  # when the last progress line came
+        self.lastProgressLine = ''
         self.sizeSample = None  # (time, file size) of the last statistic update, for the speed without it
         self.liveState = {}  # {'live': True / False / None} from the source's own playlist (_startLiveCheck)
         self.parseReObj = {}
@@ -216,6 +232,9 @@ class FFMPEGDownloader(BaseDownloader, SidecarMixin):
         self.contentType = 'unknown'
         self.speedFromProgress = False
         self.sizeSample = None
+        self.progressSpeed = 0.0
+        self.progressTime = None
+        self.lastProgressLine = ''
 
         cmdTab = [DMHelper.GET_FFMPEG_PATH(), '-y']
         tmpUri = strwithmeta(url)
@@ -445,7 +464,10 @@ class FFMPEGDownloader(BaseDownloader, SidecarMixin):
                         self.liveStream = True
 
             if 'frame=' in item:
-                self.lastUpadateTime = datetime.datetime.now()
+                self.lastUpadateTime = self.progressTime = datetime.datetime.now()
+                self.lastProgressLine = item.strip()
+                speedObj = self.parseReObj['speed'].search(item)
+                self.progressSpeed = float(speedObj.group(1)) if speedObj else 0.0
 
                 # ffmpeg's speed when this line has one, else the growing file's (updateStatistic)
                 speed = self._getDownloadSpeed(item)
@@ -482,6 +504,12 @@ class FFMPEGDownloader(BaseDownloader, SidecarMixin):
     def _cmdFinished(self, code, terminated=False):
         printDBG("FFMPEGDownloader._cmdFinished code[%r] terminated[%r]" % (code, terminated))
 
+        # the last progress line ("... Lsize= ... time=<end>") may still sit in the held-back chunk - parse it, else
+        # a fast download (ffmpeg 9 at 170x speed: ~90 s of media between two progress lines) ends below
+        # DURATION_COMPLETE_RATIO and counts as interrupted although the whole file is there
+        if getattr(self, 'outData', ''):
+            self._dataAvail('\r')
+
         if '' == getDebugMode():
             rm(self.fileCmdPath)
 
@@ -492,6 +520,7 @@ class FFMPEGDownloader(BaseDownloader, SidecarMixin):
             self.console = None
 
         self._refreshLocalFileSize()
+        printDBG("FFMPEGDownloader._cmdFinished total[%s] downloaded[%s] size[%s] speed[%sx] last[%s]" % (self.totalDuration, self.downloadDuration, self.localFileSize, getattr(self, 'progressSpeed', 0), getattr(self, 'lastProgressLine', '')[-200:]))
 
         if not terminated and 0 >= self.localFileSize and self.runUrl is not None and self.h264FixUsed and self.h264FixRefused:
             # HEVC / VP9 ... or an ffmpeg without the option: it stopped before writing anything
@@ -518,9 +547,11 @@ class FFMPEGDownloader(BaseDownloader, SidecarMixin):
             self.status = DMHelper.STS.INTERRUPTED
         elif 0 >= self.localFileSize:
             self.status = DMHelper.STS.ERROR
-        elif not self._looksComplete():
+        elif not self._looksComplete(code) and (self.allowFinalRename or code not in (0, None)):
             # short file: a clean ffmpeg exit here is odd, a non-zero one is a real
-            # failure - either way it is not a finished download
+            # failure - either way it is not a finished download. Buffered playback
+            # (allowFinalRename unset) plays what a clean exit left - the progress count can lag
+            # behind a very fast download, and the player shows itself where the file ends
             self.status = DMHelper.STS.INTERRUPTED if code in (0, None) else DMHelper.STS.ERROR
         else:
             # whole timeline present -> keep it even if ffmpeg exited non-zero on a
@@ -641,11 +672,25 @@ class FFMPEGDownloader(BaseDownloader, SidecarMixin):
                     return True
         return False
 
-    def _looksComplete(self):
+    def _looksComplete(self, code=None):
         # unknown duration (livestream / no header) -> nothing to compare against
         if self.totalDuration <= 0:
             return True
-        return self.downloadDuration >= self.totalDuration * self.DURATION_COMPLETE_RATIO
+        needed = self.totalDuration * self.DURATION_COMPLETE_RATIO
+        if self.downloadDuration >= needed:
+            return True
+        # a clean exit only: ffmpeg's final progress line ("Lsize= ... time=<end>") can get lost at the exit - a fast
+        # download (ffmpeg 9: ~90 s of media between two lines at 170x) then stopped short of the ratio although the
+        # whole file is there. The last line plus what its speed adds until now counts, while that line is recent
+        speed = getattr(self, 'progressSpeed', 0)
+        progressTime = getattr(self, 'progressTime', None)
+        # only the last stretch: a clean exit well before the end (HLS playlist cut short) stays interrupted
+        if code != 0 or speed <= 0 or progressTime is None or self.downloadDuration < self.totalDuration * self.PROGRESS_EXTRAPOLATE_MIN_RATIO:
+            return False
+        secs = (datetime.datetime.now() - progressTime).total_seconds()
+        if secs > self.PROGRESS_EXTRAPOLATE_SECS:
+            return False
+        return self.downloadDuration + speed * max(1, secs) >= needed
 
     def _fixFileExtension(self):
         # ffmpeg writes the container chosen by -f, which need not match the name

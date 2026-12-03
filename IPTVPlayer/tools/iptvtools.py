@@ -1707,6 +1707,31 @@ def findT9JumpIndex(total, currentIdx, letter, getTitle):
     return -1
 
 
+def GetHostLoadInfo(hostName, module):
+    # one log line for a loaded host: its date (and hostxxx version), the file
+    # it came from and a short md5 of that file - a host copied from a forum
+    # test bundle or a mod package often has the same date as the feed one.
+    # Read from the loaded module (python3 reads the file without loading it)
+    import hashlib
+    parts = ['modified[%s]' % (getattr(module, 'LAST_MODIFIED', '') or '?')]
+    try:
+        version = getattr(getattr(module, 'Host', None), 'XXXversion', '')
+    except Exception:
+        version = ''
+    if version:
+        parts.append('version[%s]' % version)
+    path = getattr(module, '__file__', '') or ''
+    try:
+        md5 = hashlib.md5()
+        with open(path, 'rb') as f:
+            for chunk in iter(lambda: f.read(65536), b''):
+                md5.update(chunk)
+        parts.append('file[%s] md5[%s]' % (os.path.basename(path), md5.hexdigest()[:8]))
+    except Exception:
+        parts.append('file[%s] md5[?]' % os.path.basename(path))
+    return ' '.join(parts)
+
+
 class CSearchHistoryHelper():
     TYPE_SEP = '|--TYPE--|'
 

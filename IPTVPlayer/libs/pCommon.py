@@ -70,7 +70,7 @@ from binascii import hexlify
 # Query/form fields and headers that carry a credential (captcha services: 2captcha "key", 9kw "apikey",
 # DeathByCaptcha "password"; the "Api-Key" / "Authorization: Bearer ..." headers of APIs such as
 # opensubtitles.com). Their values never go into the debug log - users post it.
-_SECRET_FIELDS = ('key', 'apikey', 'api_key', 'api-key', 'password', 'passwd', 'authorization',
+_SECRET_FIELDS = ('key', 'apikey', 'api_key', 'api-key', 'password', 'passwd', 'authorization', 'client_id', 'client_secret',
                   # Stalker / MAG portals (hoststalker.py): the box identity in the query and the "mac=" cookie
                   'mac', 'sn', 'device_id', 'device_id2', 'signature', 'metrics')
 _SECRET_FIELD_RE = re.compile(r'(?<![A-Za-z0-9_])(%s)=[^&;\s\'"]+' % '|'.join(_SECRET_FIELDS), re.IGNORECASE)
@@ -871,6 +871,19 @@ class common:
             printExc()
         return ret
 
+    def _logCurlTiming(self, curlSession, metadata):
+        # debug log only: where the time of a slow request went (DNS, TCP connect, TLS, first byte, all), seconds
+        # from the start, and the address curl used - an IPv6 address that hangs shows up as a long connect.
+        # A pycurl without one of these values logs one "not available" line, the request itself is not touched
+        try:
+            printDBG('CURL_TIMING dns=%.3f connect=%.3f tls=%.3f first_byte=%.3f total=%.3f redirects=%d ip=%s http=%s [%s]' % (
+                curlSession.getinfo(pycurl.NAMELOOKUP_TIME), curlSession.getinfo(pycurl.CONNECT_TIME),
+                curlSession.getinfo(pycurl.APPCONNECT_TIME), curlSession.getinfo(pycurl.STARTTRANSFER_TIME),
+                curlSession.getinfo(pycurl.TOTAL_TIME), curlSession.getinfo(pycurl.REDIRECT_COUNT),
+                ensure_str(curlSession.getinfo(pycurl.PRIMARY_IP)), metadata.get('status_code'), maskSecrets(metadata.get('url'))))
+        except Exception as e:
+            printDBG('CURL_TIMING not available: %s' % e)
+
     def _getPageWithPyCurl(self, url, params={}, post_data=None):
         if IsMainThread():
             msg1 = _('It is not allowed to call getURLRequestData from main thread.')
@@ -1191,6 +1204,7 @@ class common:
                 metadata['url'] = curlSession.getinfo(pycurl.EFFECTIVE_URL)
                 metadata['status_code'] = curlSession.getinfo(pycurl.HTTP_CODE)
                 metadata['size_download'] = curlSession.getinfo(pycurl.SIZE_DOWNLOAD)
+                self._logCurlTiming(curlSession, metadata)
 
                 # reset will cause lost all cookies, so we force to saved them in the file
                 if params.get('use_cookie', False) and params.get('save_cookie', False):

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-LAST_MODIFIED = "10.10.2026"
+LAST_MODIFIED = "24.11.2026"
 # PREMIUMSMART (premiumsmart.eu): Polish films and series (lektor / dubbing / napisy) from the site's JSON API,
 #   played from Byse, Vidara, Streamtape, Abyss, FlyFile ... through urlparser
 # 10.10.2026 - host standard: the API answers only with the session cookie of the site (401 without it - the host
@@ -8,32 +8,45 @@ LAST_MODIFIED = "10.10.2026"
 #   watched flag (series -> season -> episode), favourites reopen without state (also the old rows), downloaded
 #   marker, "Title (Year)" / "Show - SxxExx" names, INFO via moviemeta (IMDb id) merged with the site's data,
 #   all sources of a title with language / quality, trailer last, sidecar, First/Jump/Next paging, English labels
+# 18.11.2026 - episodes listed newest first (descending by episode number)
+# 24.11.2026 - the sources need a free account now: login (e-mail) and password in the host configuration
 ###################################################
 # LOCAL import
 ###################################################
 from Plugins.Extensions.IPTVPlayer.components.iptvplayerinit import TranslateTXT as _, SetIPTVPlayerLastHostError
 from Plugins.Extensions.IPTVPlayer.components.ihost import CHostBase, CBaseHostClass
 from Plugins.Extensions.IPTVPlayer.components.iptvconfigmenu import IsMediaNamingNormalized, IsSidecarEnabled
-from Plugins.Extensions.IPTVPlayer.tools.iptvtools import printDBG, printExc
+from Plugins.Extensions.IPTVPlayer.tools.iptvtools import printDBG, printExc, E2ColoR
 from Plugins.Extensions.IPTVPlayer.tools.iptvtypes import strwithmeta
 from Plugins.Extensions.IPTVPlayer.tools.iptvnaming import formatSxxExx
 from Plugins.Extensions.IPTVPlayer.tools.iptvpaging import addPagingItems, isJumpItem, jumpTarget, stripPagerKeys
 from Plugins.Extensions.IPTVPlayer.tools.iptvwatchedhelper import IPTVWatchedHelper
 from Plugins.Extensions.IPTVPlayer.tools.iptvwatchedfoldermixin import GenericFolderWatchedScraperMixin, GenericFolderWatchedHostMixin
-from Plugins.Extensions.IPTVPlayer.libs.e2ijson import loads as json_loads
+from Plugins.Extensions.IPTVPlayer.components.configsecret import ConfigLogin, ConfigSecret
+from Plugins.Extensions.IPTVPlayer.libs.e2ijson import loads as json_loads, dumps as json_dumps
 from Plugins.Extensions.IPTVPlayer.libs.moviemeta import getMeta, getMetaByImdbId
 from Plugins.Extensions.IPTVPlayer.libs.urlmetahelper import buildSidecarFromItem, applySidecarToLinks, sidecarMetaQuery
 from Plugins.Extensions.IPTVPlayer.p2p3.manipulateStrings import ensure_str_deep
-from Plugins.Extensions.IPTVPlayer.p2p3.UrlLib import urllib_quote
+from Plugins.Extensions.IPTVPlayer.p2p3.UrlLib import urllib_quote, urllib_unquote
 ###################################################
 # FOREIGN import
 ###################################################
+from Components.config import config, getConfigListEntry
 import re
 ###################################################
 
+###################################################
+# Config options for HOST
+###################################################
+config.plugins.iptvplayer.premiumsmart_login = ConfigLogin(default="", fixed_size=False)
+config.plugins.iptvplayer.premiumsmart_password = ConfigSecret(default="", fixed_size=False)
+
 
 def GetConfigList():
-    return []
+    optionList = []
+    optionList.append(getConfigListEntry(_("e-mail") + ":", config.plugins.iptvplayer.premiumsmart_login))
+    optionList.append(getConfigListEntry(_("password") + ":", config.plugins.iptvplayer.premiumsmart_password))
+    return optionList
 
 
 def gettytul():
@@ -55,6 +68,53 @@ class Premiumsmarteu(GenericFolderWatchedScraperMixin, CBaseHostClass):
         self.DEFAULT_ICON_URL = self.MAIN_URL + 'storage/branding_media/9a5b1890-53ce-4052-9a83-862d97a6b285.png'
         self.watchedHelper = IPTVWatchedHelper('premiumsmarteu')
         self.wfInitFolderCache()
+        self.loginFailed = None
+
+    ###################################################
+    # login
+    ###################################################
+    @staticmethod
+    def _credentials():
+        return config.plugins.iptvplayer.premiumsmart_login.value.strip(), config.plugins.iptvplayer.premiumsmart_password.value.strip()
+
+    def tryTologin(self):
+        # titles / episodes come without their sources ("requires_auth") unless logged in: the login page sets
+        # the XSRF-TOKEN cookie, auth/login takes the account as JSON and keeps the session in the cookie file
+        login, password = self._credentials()
+        if not login or not password:
+            SetIPTVPlayerLastHostError(_("%s needs a free account. Enter login and password in the host configuration.") % "PremiumSmart")
+            return False
+        if self.loginFailed == (login, password):
+            SetIPTVPlayerLastHostError(_('Failed to log in user "%s". Please check your login and password.') % login)
+            return False
+        printDBG("Premiumsmarteu.tryTologin [%s]" % login)
+        self.cm.clearCookie(self.COOKIE_FILE, removeNames=['premiumsmart_session', 'XSRF-TOKEN'])
+        loginUrl = self.MAIN_URL + 'login'
+        self.getPage(loginUrl, self.defaultParams)
+        params = dict(self.defaultParams)
+        params.update({'raw_post_data': True, 'ignore_http_code_ranges': [(400, 499)]})
+        params['header'] = dict(self.API_HEADER, Referer=loginUrl, Origin=self.MAIN_URL.rstrip('/'))
+        params['header']['Content-Type'] = 'application/json'
+        xsrf = urllib_unquote(self.cm.getCookieItem(self.COOKIE_FILE, 'XSRF-TOKEN') or '')
+        if xsrf:
+            params['header']['X-XSRF-TOKEN'] = xsrf
+        sts, data = self.getPage(self.MAIN_URL + 'auth/login', params, json_dumps({'email': login, 'password': password, 'remember': True}))
+        resp = {}
+        try:
+            resp = ensure_str_deep(json_loads(data)) if sts and data.lstrip().startswith('{') else {}
+        except Exception:
+            printExc()
+        if isinstance(resp, dict) and (resp.get('status') == 'success' or 'bootstrapData' in resp or resp.get('user')):
+            printDBG("Premiumsmarteu.tryTologin OK")
+            self.loginFailed = None
+            return True
+        message = resp.get('message', '') if isinstance(resp, dict) else ''
+        printDBG("Premiumsmarteu.tryTologin failed: %s" % (message or (data or '')[:200]))
+        if message:
+            # wrong account (422 with the site's message); a network error is tried again next time
+            self.loginFailed = (login, password)
+        SetIPTVPlayerLastHostError(_('Failed to log in user "%s". Please check your login and password.') % login + ('\n%s' % message if message else ''))
+        return False
 
     def _api(self, path):
         # the API answers 401 without the session cookie the start page sets
@@ -72,6 +132,11 @@ class Premiumsmarteu(GenericFolderWatchedScraperMixin, CBaseHostClass):
             if attempt == 0:
                 self.getPage(self.MAIN_URL)
         return {}
+
+    @staticmethod
+    def _yellowHeading(text):
+        # yellow title for the bottom info panel, back to white afterwards
+        return "%s%s%s" % (E2ColoR("yellow"), text or "", E2ColoR("white"))
 
     ###################################################
     # watched flag
@@ -119,12 +184,15 @@ class Premiumsmarteu(GenericFolderWatchedScraperMixin, CBaseHostClass):
                 desc.append('IMDb %s' % item['rating'])
             if (item.get('primary_video') or {}).get('language_type'):
                 desc.append(item['primary_video']['language_type'])
-            desc = ' | '.join(desc)
+            descBody = ' | '.join(desc)
             if item.get('description'):
-                desc += ('[/br]' if desc else '') + self.cleanHtmlStr(item['description'])
+                descBody += ('[/br]' if descBody else '') + self.cleanHtmlStr(item['description'])
+            # yellow title as the first line, then a blank line
+            heading = self._yellowHeading(title)
+            fullDesc = "%s[/br][/br]%s" % (heading, descBody) if descBody else heading
             params = stripPagerKeys(dict(cItem), ('f_order',))
             params.update({'name': 'category', 'good_for_fav': True, 'title': title, 'url': self.API_URL + 'titles/%s' % item['id'], 'icon': self._icon(item.get('poster')),
-                           'desc': desc, 's_title': title, 's_year': year, 'imdb_id': item.get('imdb_id') or ''})
+                           'desc': fullDesc, 's_title': title, 's_year': year, 'imdb_id': item.get('imdb_id') or ''})
             if item.get('is_series'):
                 params.update({'category': 'list_seasons', 'meta_type': 'tv'})
                 self.addDir(params)
@@ -208,13 +276,25 @@ class Premiumsmarteu(GenericFolderWatchedScraperMixin, CBaseHostClass):
             self.listEpisodes(dict(cItem, category='list_episodes', season=str(seasons[0]['number']), url='%s#s%s' % (url, seasons[0]['number']), s_title=sTitle))
             return
         normalize = IsMediaNamingNormalized()
+        heading = self._yellowHeading(sTitle)
         for season in seasons:
             number = str(season['number'])
             seasonTag = formatSxxExx(number) if normalize else '%s %s' % (_('Season'), number)
+            count = season.get('available_episodes_count')
+            seasonDesc = "%s: %s" % (_('Episodes'), count) if count else ''
             params = stripPagerKeys(dict(cItem))
             params.update({'good_for_fav': True, 'category': 'list_episodes', 'title': '%s - %s' % (sTitle, seasonTag), 'season': number, 's_title': sTitle,
-                           'url': '%s#s%s' % (url, number), 'icon': self._icon(season.get('poster')) or cItem.get('icon', '')})
+                           'url': '%s#s%s' % (url, number), 'icon': self._icon(season.get('poster')) or cItem.get('icon', ''),
+                           'desc': "%s[/br][/br]%s" % (heading, seasonDesc) if seasonDesc else heading})
             self.addDir(params)
+
+    @staticmethod
+    def _episodeSortKey(item):
+        # newest first; a missing / odd episode number sorts last instead of breaking the list
+        try:
+            return -int(item.get('episode_number', 0) or 0)
+        except (TypeError, ValueError, AttributeError):
+            return 0
 
     def listEpisodes(self, cItem):
         printDBG("Premiumsmarteu.listEpisodes [%s]" % cItem.get('url', ''))
@@ -224,7 +304,10 @@ class Premiumsmarteu(GenericFolderWatchedScraperMixin, CBaseHostClass):
             return
         sTitle = cItem.get('s_title', '') or cItem.get('title', '')
         normalize = IsMediaNamingNormalized()
-        for item in self._pages('titles/%s/seasons/%s/episodes' % (titleId, season), 100):
+        heading = self._yellowHeading(sTitle)
+        items = self._pages('titles/%s/seasons/%s/episodes' % (titleId, season), 100)
+        items.sort(key=self._episodeSortKey)
+        for item in items:
             try:
                 episode = str(item.get('episode_number', '') or '')
                 if not episode or item.get('has_sources') is False:
@@ -234,11 +317,13 @@ class Premiumsmarteu(GenericFolderWatchedScraperMixin, CBaseHostClass):
                     title = '%s - %s' % (sTitle, formatSxxExx(season, episode))
                 else:
                     title = '%s - %s %s - %s %s' % (sTitle, _('Season'), season, _('Episode'), episode) + (': %s' % epName if epName else '')
-                desc = [x for x in (epName, str(item.get('release_date', '') or '')[:10], self.cleanHtmlStr(item.get('description', ''))) if x]
+                descLines = [x for x in (epName, str(item.get('release_date', '') or '')[:10], self.cleanHtmlStr(item.get('description', ''))) if x]
+                body = '[/br]'.join(descLines)
+                epDesc = "%s[/br][/br]%s" % (heading, body) if body else heading
                 params = stripPagerKeys(dict(cItem))
                 params.update({'good_for_fav': True, 'category': 'video', 'title': title, 's_title': sTitle, 'season': season, 'episode': episode, 'meta_type': 'tv',
                                'url': self.API_URL + 'titles/%s/seasons/%s/episodes/%s' % (titleId, season, episode),
-                               'icon': self._icon(item.get('poster')) or cItem.get('icon', ''), 'desc': '[/br]'.join(desc)})
+                               'icon': self._icon(item.get('poster')) or cItem.get('icon', ''), 'desc': epDesc})
                 self.addVideo(params)
             except Exception:
                 printExc()
@@ -250,6 +335,12 @@ class Premiumsmarteu(GenericFolderWatchedScraperMixin, CBaseHostClass):
         printDBG("Premiumsmarteu.getLinksForVideo [%s]" % cItem.get('url', ''))
         path = cItem['url'].replace(self.API_URL, '')
         data = self._api(path)
+        # without a logged-in session the answer has "requires_auth" and only trailers / featurettes
+        loginError = False
+        if data.get('requires_auth'):
+            if self.tryTologin():
+                data = self._api(path)
+            loginError = bool(data.get('requires_auth'))
         if '/watch/' in cItem['url']:
             # rows of the old version: the video id of the title
             videos = data.get('alternative_videos') or ([data['video']] if data.get('video') else [])
@@ -268,8 +359,9 @@ class Premiumsmarteu(GenericFolderWatchedScraperMixin, CBaseHostClass):
                 full.append({'name': name, 'url': strwithmeta(url, {'Referer': self.MAIN_URL}), 'need_resolve': 1})
             elif category == 'trailer' and not trailers:
                 trailers.append({'name': '%s - %s' % (_('Trailer'), self.up.getHostName(url)), 'url': url.replace('/embed/', '/watch?v='), 'need_resolve': 1})
-        linksTab = full + trailers
-        if not full:
+        # only a trailer without the account: an empty list shows the login message instead
+        linksTab = [] if (loginError and not full) else full + trailers
+        if not full and not loginError:
             SetIPTVPlayerLastHostError(_('No streams are available for this title yet.'))
         # moviemeta query of INFO: the title's IMDb id first, then its original title (an episode answer may lack the title block)
         title = data.get('title') or {}

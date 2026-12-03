@@ -324,6 +324,9 @@ config.plugins.iptvplayer.watched_item_color = ConfigSelection(default="#808080"
 config.plugins.iptvplayer.started_item_color = ConfigSelection(default="#FFFF00", choices=COLORS_DEFINITONS)
 config.plugins.iptvplayer.sidecar_enabled = ConfigYesNo(default=True)
 config.plugins.iptvplayer.normalize_media_names = ConfigYesNo(default=True)
+# rows per page of the lists a host pages itself (a long season or list the site sends in one piece):
+# "" = the host's own size, "0" = no paging (the whole list on one page)
+config.plugins.iptvplayer.local_page_size = ConfigSelection(default="", choices=[("", _("Default")), ("0", _("Off")), ("50", "50"), ("100", "100"), ("200", "200"), ("500", "500")])
 # OFF by default. Some link resolvers (parserVIDEASY / VIDCORE / VIDLINK /
 # PEACHIFY) cannot decrypt their tokens on the box - they POST the site's
 # encrypted stream token (which carries the TMDb id being played) to the
@@ -423,6 +426,17 @@ def IsMediaNamingNormalized():
     # hosts (ARD/ZDF/ARTE/ORF/SRG), serienstream.to and hdfilme. The download
     # filename is derived from the item title, so this normalises that too.
     return config.plugins.iptvplayer.normalize_media_names.value
+
+
+def GetLocalPageSize(hostDefault):
+    # rows per page for the hosts that page a long list themselves (LOCAL_PAGE_SIZE); "Off" gives a size no list
+    # reaches, so the host's own paging maths shows everything on one page without a "Next page" row
+    value = config.plugins.iptvplayer.local_page_size.value
+    if value == "0":
+        return 1000000
+    if value.isdigit():
+        return int(value)
+    return hostDefault
 
 
 config.plugins.iptvplayer.usepycurl = ConfigYesNo(default=False)
@@ -618,6 +632,7 @@ class ConfigMenu(ConfigBaseWidget):
             if config.plugins.iptvplayer.showcover.value:
                 list.append(getConfigListEntry(_("    Allowed formats of thumbnails"), config.plugins.iptvplayer.allowedcoverformats))
                 list.append(getConfigListEntry(_("    Remove thumbnails"), config.plugins.iptvplayer.deleteIcons))
+            list.append(getConfigListEntry(_("Rows per page of long seasons and lists"), config.plugins.iptvplayer.local_page_size))
             #list.append(getConfigListEntry("Sortować listy?", config.plugins.iptvplayer.sortuj))
             list.append(getConfigListEntry(_("Graphic services selector"), config.plugins.iptvplayer.ListaGraficzna))
             if config.plugins.iptvplayer.ListaGraficzna.value == True:
