@@ -160,6 +160,7 @@ class IPTVSetupImpl:
         self.subparserVersion = '0.9.1'
         self.gstplayerVersion = {'0.10': 20, '1.0': 10021}
         self.exteplayer3Version = 50
+        self.curlVersion = '7.60.0'  # plain curl only; curl-impersonate has no minimum (see _curl)
 
     def __del__(self):
         printDBG("IPTVSetupImpl.__del__ -------------------------------")
@@ -442,6 +443,13 @@ class IPTVSetupImpl:
         def _curl(code, data):
             return code == 0 and re.search(r'(^|\n)curl [0-9]', data) is not None
 
+        def _curlMinVer(code, data):
+            # unlike curl-impersonate (_curl, runs-at-all check only), plain curl gets a minimum so
+            # an ancient but working image curl is still offered the newer one from the binary feed
+            if code != 0:
+                return False
+            return _verAtLeast(_version(r'(?:^|\n)curl ([0-9]+\.[0-9]+(?:\.[0-9]+)?)', data), self.curlVersion)
+
         subparserPath = resolveFilename(SCOPE_PLUGINS, 'Extensions/IPTVPlayer/libs/iptvsubparser/_subparser.so')
         subparserCmd = GetPyScriptCmd('modver') + ' "%s" iptvsubparser _subparser 2>&1' % resolveFilename(SCOPE_PLUGINS, 'Extensions/IPTVPlayer/libs/')
 
@@ -454,7 +462,8 @@ class IPTVSetupImpl:
             {'name': 'curl', 'file': 'curl', 'install': '/usr/bin/curl',
              'paths': ['/usr/bin/curl', 'curl'],
              'detect': lambda p: '"%s" --version 2>&1' % p,
-             'valid': _curl},
+             'valid': _curlMinVer,
+             'usable': lambda code, data: code == 0 and _curl(code, data)},
             {'name': 'rtmpdump', 'file': 'rtmpdump', 'option': opt.rtmpdumppath, 'install': '/usr/bin/rtmpdump',
              'paths': ['/usr/bin/rtmpdump', 'rtmpdump'],
              'detect': lambda p: '"%s" --help 2>&1' % p,
