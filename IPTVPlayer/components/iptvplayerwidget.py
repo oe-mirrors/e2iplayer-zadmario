@@ -57,7 +57,7 @@ from Plugins.Extensions.IPTVPlayer.tools.iptvtools import FreeSpace as iptvtools
                                                           GetE2VideoModeChoices, GetE2VideoMode, SetE2VideoMode, TestTmpCookieDir, TestTmpJSCacheDir,\
                                                           ClearTmpCookieDir, ClearTmpJSCacheDir, SetTmpCookieDir, SetTmpJSCacheDir,\
                                                           GetEnabledHostsList, SaveHostsOrderList, GetHostsAliases, formatBytes, getExcMSG, \
-                                                          findT9JumpIndex, StripColorCodes, GITHUB_UPDATE_REPO, \
+                                                          findT9JumpIndex, StripColorCodes, GITHUB_UPDATE_REPO, GetHostLoadInfo, \
                                                           ExtePlayer3Version, ExtePlayer3CoversBufferingReason, WarmExtePlayer3Info
 from Plugins.Extensions.IPTVPlayer.tools.iptvhostgroups import IPTVHostsGroups
 from Plugins.Extensions.IPTVPlayer.components.iptvhostpin import AskHostPin, ClearUnlockedHosts, HostNeedsPin, IsHostUnlocked
@@ -2374,6 +2374,11 @@ class E2iPlayerWidget(Screen):
         try:
             _temp = __import__('Plugins.Extensions.IPTVPlayer.hosts.host' + self.hostName, globals(), locals(), ['IPTVHost'], 0) #both p2&p3 accepts absolute imports (level=0)
             reload(_temp) #to assure we're using latest code, e.g. during dev
+            try:
+                # which host file a log comes from (forum reports with single replaced hosts)
+                printDBG("loadHost [%s] %s" % (self.hostName, GetHostLoadInfo(self.hostName, _temp)))
+            except Exception:
+                printExc()
             self.host = _temp.IPTVHost()
             if not isinstance(self.host, IHost):
                 printDBG("Host [%r] does not inherit from IHost" % self.hostName)

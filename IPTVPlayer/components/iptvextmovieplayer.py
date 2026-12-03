@@ -1895,9 +1895,46 @@ class IPTVExtMoviePlayer(Screen):
             idx = chapterIndexAt(self.chapters, self.chapterPosMs())
             if idx != self.chapterLastIdx:
                 self.chapterLastIdx = idx
-                self['infoBarTitle'].setText('%s  –  %s' % (chapterLabel(self.chapters[idx]), ensure_str(self.title)))
+                # too long for the line: starts with its first character and ends with "…"
+                self._ellipsizeLabel(self['infoBarTitle'], '%s  –  %s' % (chapterLabel(self.chapters[idx]), ensure_str(self.title)))
         except Exception:
             printExc()
+
+    @staticmethod
+    def _ellipsizeLabel(label, text):
+        # a centred noWrap label clips a text too long for it at both ends: as much of it as fits, then "…".
+        # A text that fits stays as it is (centred by the skin).
+        try:
+            label.setText(text)
+            instance = label.instance
+            if instance is None or not text:
+                return
+            size = instance.size()
+            width, height = size.width(), size.height()
+        except Exception:
+            printExc()
+            return
+        try:
+            instance.resize(eSize(width * 4, height))
+            if instance.calculateSize().width() <= width:
+                return
+            # (Python 2: the text is a UTF-8 str, cut as unicode so that no multi-byte character is split)
+            chars = text.decode('utf-8', 'ignore') if isinstance(text, bytes) else text
+            ellipsis = u'…'
+            shortest, longest = 0, len(chars)
+            while shortest < longest:
+                middle = (shortest + longest + 1) // 2
+                label.setText(ensure_str(chars[:middle].rstrip() + ellipsis))
+                if instance.calculateSize().width() <= width:
+                    shortest = middle
+                else:
+                    longest = middle - 1
+            label.setText(ensure_str(chars[:shortest].rstrip() + ellipsis))
+        except Exception:
+            printExc()
+            label.setText(text)
+        finally:
+            instance.resize(eSize(width, height))
 
     def chapterPosMs(self):
         # the position for the chapter: right after a jump the player still reports the old one for a moment, and the
@@ -2201,6 +2238,10 @@ class IPTVExtMoviePlayer(Screen):
                     self.updateInfoTimer.start(1000)
                     if 0 == obj['sts']:
                         self.playbackUpdateInfo({'Status': ['Play', '1']})
+                        # the stream is open: some live streams never report a playback time, which is what hid
+                        # "Opening. Please wait..." until now ("Closing. Please wait..." after a stop key stays)
+                        if not self.isClosing and self.closeRequestedByUser is None:
+                            self['pleaseWait'].hide()
                 elif "PLAYBACK_STOP" == key:
                     self.onLeavePlayer()
                 elif "PLAYBACK_LENGTH" == key and 0 == obj['sts']:
@@ -2486,6 +2527,9 @@ class IPTVExtMoviePlayer(Screen):
     def onStart(self):
         self.onShow.remove(self.onStart)
         #self.onLayoutFinish.remove(self.onStart)
+
+        # (the label exists now: a plain title too long for the info bar's line ends with "…" as well)
+        self._ellipsizeLabel(self['infoBarTitle'], ensure_str(self.title))
 
         if '' != self.refreshCmd and (self.downloader != None or not self.fileSRC.startswith('ext://')):
             self.refreshCmdConsole = iptv_system(self.refreshCmd)

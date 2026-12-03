@@ -72,7 +72,6 @@
 "hostkinoger":"https://kinoger.ch/",
 "hostkinoking":"https://kinoking.cc/",
 "hostkinomoc":"https://kinomoc.com/",
-"hostkinox":"https://kinox.to/",
 "hostkisscartoonme":"https://kisscartoon.ac/",
 "hostkkiste":"https://kkiste-io.ink/",
 "hostlaola1tv":"http://laola1.tv/",
