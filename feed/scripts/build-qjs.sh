@@ -1,5 +1,5 @@
 #!/bin/sh
-# qjs: quickjs-ng at the SRCREV of oe-alliance quickjs_0.16.2.bb, cmake like the recipe
+# qjs: quickjs-ng at the SRCREV of oe-alliance quickjs_0.18.0.bb, cmake like the recipe
 . "$(dirname "$0")/common.sh"
 
 log "quickjs-ng $QUICKJS_VERSION"

@@ -19,11 +19,11 @@ libc, OpenSSL and libcurl of the image.
 | `_subparser.so_py<X.Y>` | e2iplayer-deps `e2isubparser/` (with Expat) | same recipe, `SOURCE_FILES1`; built per Python version (2.7, 3.10, 3.11, 3.12, 3.13, 3.14, 3.15) in a Debian 11 container of the platform (glibc 2.31): 2.7 against python2.7-dev, 3.x against the headers of the pinned CPython source; each 3.x module is tested in the python:3.x image; libpython not linked | - | GPL-2.0, MIT (Expat), LGPL-2.1 (VLC/FFmpeg parts) |
 | `libgstifdsrc.so` | oe-mirrors/iptvplayer-bin-components `gst-ifdsrc/` | oe-alliance `gst-ifdsrc_git.bb` (autotools); built in a Debian 11 container of the platform against GStreamer 1.18 (loads in every newer 1.x) | - | LGPL-2.0 |
 | `duk` | duktape 2.7.0 | meta-oe `duktape_2.7.0.bb` + oe-alliance `duktape_2%.bbappend` (`Makefile.cmdline`) | `duktape/iptvplayer.patch` (oe-alliance) | MIT |
-| `qjs` | quickjs-ng at the oe-alliance SRCREV | oe-alliance `quickjs_0.16.2.bb` (cmake, `BUILD_SHARED_LIBS=OFF`) | - | MIT |
+| `qjs` | quickjs-ng 0.18.0 at the oe-alliance SRCREV | oe-alliance `quickjs_0.18.0.bb` (cmake, `BUILD_SHARED_LIBS=OFF`) | - | MIT |
 | `wget` | GNU wget 1.25.0 + OpenSSL, zlib | oe-core `wget_1.25.0.bb` + oe-alliance `wget_1.%.bbappend` (`--with-ssl=openssl`) | `wget/1x`, `2x` (oe-core: reproducibility, CVE fixes), `wget/3x` (oe-alliance: short `--version`, OpenSSL 4) | GPL-3.0-or-later |
 | `rtmpdump` | rtmpdump 2.6 (git.ffmpeg.org) + OpenSSL, zlib | meta-multimedia `rtmpdump_2.6.bb` + oe-alliance `rtmpdump_2.%.bbappend`; OpenSSL instead of GnuTLS | `rtmpdump/0001..0003` (oe-alliance: KSV 2015-12-15, OpenSSL fix, movecast) | GPL-2.0, LGPL-2.1 (librtmp) |
 | `uchardet` | uchardet 0.0.8 | meta-oe `uchardet_0.0.8.bb` | `uchardet/0001` (meta-oe: cmake 4) | MPL-1.1 / GPL-2.0 / LGPL-2.1 |
-| `curl-impersonate` | lexiforest/curl-impersonate release binary (dynamic against glibc; runs on VTi 16 / glibc 2.40, crashes on VTi 15 / glibc 2.21 although it only names glibc 2.17 symbols - images that old get no curl-impersonate) | oe-alliance `curl-impersonate_2.2.3.bb` (same version; stripped + UPX `--lzma` like `upx-compress`) | - | MIT, curl, BoringSSL (ISC/OpenSSL), nghttp2/ngtcp2/nghttp3 (MIT), c-ares (MIT), brotli (MIT), zstd (BSD), Zlib |
+| `curl-impersonate` | lexiforest/curl-impersonate release binary (dynamic against glibc; runs on VTi 16 / glibc 2.40, crashes on VTi 15 / glibc 2.21 although it only names glibc 2.17 symbols - images that old get no curl-impersonate) | oe-alliance `curl-impersonate_2.3.3.bb` (same version; stripped + UPX `--lzma` like `upx-compress`) | - | MIT, curl, BoringSSL (ISC/OpenSSL), nghttp2/ngtcp2/nghttp3 (MIT), c-ares (MIT), brotli (MIT), zstd (BSD), Zlib, libidn2 (LGPL-3.0-or-later / GPL-2.0-or-later) |
 
 ## Platforms
 
@@ -32,8 +32,8 @@ libc, OpenSSL and libcurl of the image.
 | `armv7` (hard float) | Bootlin `armv7-eabihf--musl` cross toolchain (gcc 15, musl 1.2.6, Cortex-A9 + VFP), static | qemu-user on the build host; curl-impersonate in Debian 11 armhf |
 | `mipsel` (hard float) | Bootlin `mips32el--musl` cross toolchain (gcc 15, musl 1.2.6, MIPS32 + FPU), static tools only - no `_subparser.so`, gst-ifdsrc, exteplayer3png (no build container with the glibc of these images) and no curl-impersonate (no upstream build) | qemu-user on the build host; not tested on a box |
 
-zlib, OpenSSL (3.5 LTS) and libcurl are built from the pinned sources and
-linked in statically.
+zlib, OpenSSL (3.5 LTS; the OE-A 6.0 images have OpenSSL 4) and libcurl are
+built from the pinned sources and linked in statically.
 
 ## Checking a file
 
