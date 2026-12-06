@@ -1733,6 +1733,12 @@ class common:
             header['User-Agent'] = solvedUserAgent
         params.update({'with_metadata': True, 'use_cookie': True, 'save_cookie': True, 'load_cookie': True, 'cookiefile': params.get('cookiefile', ''), 'header': header})
         params.update({'CFProtection': True})
+        # CFProtection takes the urllib path, which without a timeout waits as long as the server lets it
+        # (kinoger.ch held the request with the fresh cf_clearance 300 s, the GUI looked frozen);
+        # taken out again at the end - params is the caller's dict
+        addedTimeout = not params.get('timeout')
+        if addedTimeout:
+            params['timeout'] = curlimpersonate.DEFAULT_TIMEOUT
         start_time = time.time()
         sts, data = self.getPage(baseUrl, params, post_data)
         if sts and self._gatePageOnSuccess(data, baseUrl):
@@ -1762,6 +1768,8 @@ class common:
                         printDBG('PROTECTION: hard block - a browser check would not help, MyE2i not started')
                         blockMeta = dict(failMeta)
                         blockMeta['cf_user'] = cf_user
+                        if addedTimeout:
+                            params.pop('timeout', None)
                         return sts, strwithmeta(data, blockMeta)
                     if found.kind in (KIND_COOKIE_GATE, KIND_CAPTCHA):
                         if solvePass and solveMode == 'CF' and gateDomain:
@@ -1816,6 +1824,8 @@ class common:
                 break  # no answer from the browser, or the cookie mode already brought every cookie back
 
         data = strwithmeta(data, {'cf_user': cf_user})
+        if addedTimeout:
+            params.pop('timeout', None)
 
         return sts, data
 

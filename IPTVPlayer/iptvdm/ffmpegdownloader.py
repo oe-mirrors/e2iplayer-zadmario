@@ -4,7 +4,12 @@
 #
 #  $Id$
 #
-#  Last Modified: 21.11.2026
+#  Last Modified: 06.12.2026
+#   - progress lines without "frame=" ("size= time=", VTi ffmpeg 7.0.2 with -c copy, audio only) count as progress:
+#     a complete download was INTERRUPTED
+#   - a download of a merge:// link with iptv_extra_audios (the other audio renditions of the HLS master) muxes them as further
+#     audio tracks with language / title, the link's own audio first and default; never MPEG-TS then
+#  21.11.2026
 #   - a download copies H.264 with constraint_set4/5 set to 0 (H264_FIX_OPTS, "Constrained High" of BongaCams ...:
 #     sound without a picture on the boxes); other video codecs / an ffmpeg without the option: the run again without
 #  15.11.2026
@@ -59,7 +64,7 @@ from Plugins.Extensions.IPTVPlayer.tools.iptvtools import printDBG, printExc, ip
 from Plugins.Extensions.IPTVPlayer.tools.iptvtypes import strwithmeta
 from Plugins.Extensions.IPTVPlayer.iptvdm.basedownloader import BaseDownloader
 from Plugins.Extensions.IPTVPlayer.iptvdm.iptvdh import DMHelper
-from Plugins.Extensions.IPTVPlayer.iptvdm.downloaderhelpers import SidecarMixin, shellQuote, H264_FIX_OPTS, h264FixRefused, fixMkvH264Header, fixMkvH264HeaderWhenDone
+from Plugins.Extensions.IPTVPlayer.iptvdm.downloaderhelpers import SidecarMixin, shellQuote, H264_FIX_OPTS, h264FixRefused, fixMkvH264Header, fixMkvH264HeaderWhenDone, MKV_LANG_CODES
 from Plugins.Extensions.IPTVPlayer.components.iptvplayerinit import TranslateTXT as _
 ###################################################
 from Plugins.Extensions.IPTVPlayer.p2p3.manipulateStrings import strDecode
@@ -325,6 +330,7 @@ class FFMPEGDownloader(BaseDownloader, SidecarMixin):
                         mapOpts += ['-map', '%d:v' % idx]
                     else:
                         mapOpts += ['-map', str(idx)]
+                mapOpts += self._extraAudioOpts(tmpUri.meta, len(urlsKeys), cmdTab, _addHttpOpts)
             except Exception:
                 printExc()
                 mapOpts = []
@@ -370,6 +376,43 @@ class FFMPEGDownloader(BaseDownloader, SidecarMixin):
         if not fallbackRun:
             self.onStart()
         return BaseDownloader.CODE_OK
+
+    def _extraAudios(self, meta):
+        # the further audio tracks a download takes along: download manager only, and when the setting is on
+        extras = [extra for extra in (meta.get('iptv_extra_audios') or []) if isinstance(extra, dict) and extra.get('url')]
+        if not extras or not self.allowFinalRename or not config.plugins.iptvplayer.download_all_audio.value:
+            return []
+        return extras
+
+    def _extraAudioOpts(self, meta, firstInput, cmdTab, addHttpOpts):
+        # a download only: the further audio renditions of a merge:// link (iptv_extra_audios = [{'url', 'lang',
+        # 'title'}] from getDirectM3U8Playlist) as own inputs after the link's ones (cmdTab gets their -i), their -map and every audio
+        # track's language / title (returned); the link's own audio stays the first and default track
+        extras = self._extraAudios(meta)
+        if not extras:
+            return []
+        opts = []
+        tracks = [(meta.get('iptv_audio_lang', ''), meta.get('iptv_audio_label', ''))]
+        for idx, extra in enumerate(extras, firstInput):
+            extraUrl = str(extra['url'])
+            if '://' in extraUrl:
+                addHttpOpts(cmdTab, dict(meta))
+            if extraUrl.lower().startswith(('http://', 'https://')):
+                cmdTab.extend(self.HTTP_INPUT_OPTS)
+            cmdTab.extend(self._localPlaylistOpts(extraUrl))
+            cmdTab.extend(['-i', extraUrl])
+            opts += ['-map', '%d:a' % idx]
+            tracks.append((extra.get('lang', ''), extra.get('title', '')))
+        for n, (lang, title) in enumerate(tracks):
+            code = str(lang or '').strip().lower().split('-')[0]
+            code = MKV_LANG_CODES.get(code, code if len(code) == 3 and code.isalpha() else '')
+            if code:  # Matroska wants ISO 639-2 ("de" -> "ger", a 3-letter code of the master as it is)
+                opts += ['-metadata:s:a:%d' % n, 'language=%s' % code]
+            if title:
+                opts += ['-metadata:s:a:%d' % n, 'title=%s' % title]
+            opts += ['-disposition:a:%d' % n, 'default' if n == 0 else '0']
+        printDBG("FFMPEGDownloader::start %d further audio tracks %s" % (len(extras), [title for lang, title in tracks]))
+        return opts
 
     @staticmethod
     def _localPlaylistOpts(url):
@@ -435,6 +478,13 @@ class FFMPEGDownloader(BaseDownloader, SidecarMixin):
             item = item[:300]
         printDBG('FFMPEGDownloader ffmpeg: %s' % item)
 
+    @staticmethod
+    def _isProgressLine(item):
+        # ffmpeg's progress line: "frame=... size=... time=..." with video, "size=... time=..." without frame= for audio
+        # only and for every -c copy run of some builds (VTi ffmpeg 7.0.2) - read as progress as well, else the
+        # downloaded duration stays 0 and a complete download counts as interrupted
+        return 'frame=' in item or ('size=' in item and 'time=' in item)
+
     def _dataAvail(self, data):
         if None is data:
             return
@@ -449,7 +499,8 @@ class FFMPEGDownloader(BaseDownloader, SidecarMixin):
         for item in data:
             # what ffmpeg says before the stream mapping and every error line go to the log (the progress lines stay
             # silent) - without them a failed download left no reason behind
-            if item.strip() and 'frame=' not in item and not item.lstrip().startswith('size='):
+            progressLine = self._isProgressLine(item)
+            if item.strip() and not progressLine and not item.lstrip().startswith('size='):
                 self._logOutputLine(item)
             if self.h264FixUsed and h264FixRefused(item):
                 self.h264FixRefused = True
@@ -463,7 +514,7 @@ class FFMPEGDownloader(BaseDownloader, SidecarMixin):
                     if self.totalDuration == 0:
                         self.liveStream = True
 
-            if 'frame=' in item:
+            if progressLine:
                 self.lastUpadateTime = self.progressTime = datetime.datetime.now()
                 self.lastProgressLine = item.strip()
                 speedObj = self.parseReObj['speed'].search(item)
@@ -612,6 +663,8 @@ class FFMPEGDownloader(BaseDownloader, SidecarMixin):
             wanted = self.POSTPROCESS_CONTAINER.get(str(meta.get('e2i_postprocess_container', 'mkv')).strip().lower())
             if wanted:
                 return wanted
+        if self._extraAudios(meta) and str(meta.get('ff_out_container', '')).lower() not in ('matroska', 'mp4', 'mov'):
+            return 'matroska'  # several audio tracks with their names: not MPEG-TS
         if 'ff_out_container' in meta:
             return str(meta['ff_out_container']).lower()
         if not self.allowFinalRename:

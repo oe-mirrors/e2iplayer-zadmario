@@ -3,6 +3,7 @@
 # # added: 07.08.2026 - Shared helpers for Downloader: Py2/Py3 safe text & path handling, shell quoting, and the sidecar, (.txt description + .jpg poster). - Kamikaze24
 # 21.11.2026 - H264_FIX_OPTS / h264FixRefused(): downloads of "Constrained High" H.264 play on the boxes;
 #   fixMkvH264Header(): an MKV with each SPS / PPS twice in its H.264 header plays in the Enigma2 media player.
+# 06.12.2026 - MKV_LANG_CODES: language tags of the audio tracks a download muxes into an MKV.
 ###################################################
 # LOCAL import
 ###################################################
@@ -386,6 +387,12 @@ def filesAreIdentical(pathA, pathB):
         return False
 
 
+# ISO 639-1 -> the ISO 639-2 code Matroska expects in a track's language tag (audio tracks of a download)
+MKV_LANG_CODES = {'de': 'ger', 'en': 'eng', 'fr': 'fre', 'es': 'spa', 'it': 'ita', 'pl': 'pol', 'ar': 'ara',
+                  'tr': 'tur', 'ru': 'rus', 'pt': 'por', 'nl': 'dut', 'cs': 'cze', 'hu': 'hun', 'el': 'gre',
+                  'uk': 'ukr', 'sv': 'swe', 'no': 'nor', 'da': 'dan', 'fi': 'fin', 'ro': 'rum', 'bg': 'bul',
+                  'hr': 'hrv', 'sr': 'srp', 'he': 'heb', 'ja': 'jpn', 'ko': 'kor', 'zh': 'chi', 'hi': 'hin',
+                  'fa': 'per'}
 # the extensions of the subtitles saved next to a download (the download manager removes / renames them with it)
 SUBTITLE_SIDECAR_EXT = ('srt', 'ass')
 

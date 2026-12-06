@@ -6872,3 +6872,55 @@ msgstr ""
 
 msgid "not loadable"
 msgstr ""
+
+msgid "All audio tracks of an HLS stream into the file"
+msgstr ""
+
+#, python-format
+msgid "Also use the accounts of GT IPTV Player Pro (%s)"
+msgstr ""
+
+#, python-format
+msgid "Also use the portals of GT IPTV Player Pro (%s)"
+msgstr ""
+
+msgid "Catch-up: minutes after the end:"
+msgstr ""
+
+msgid "Catch-up: minutes before the start:"
+msgstr ""
+
+msgid "Hide categories containing (comma separated):"
+msgstr ""
+
+msgid "MyE2i sent the result of an older job - start the job again."
+msgstr ""
+
+msgid "No RSS / Atom feed at this address."
+msgstr ""
+
+msgid "Rows per page of long seasons and lists"
+msgstr ""
+
+msgid "Text files ytlist, urllist and feedlist are in:"
+msgstr ""
+
+msgid "The portal denied access to this entry."
+msgstr ""
+
+msgid "The portal has blocked this MAC address."
+msgstr ""
+
+msgid ""
+"The portal refused the stream: the maximum number of connections is "
+"reached."
+msgstr ""
+
+msgid "There is no next item in this list."
+msgstr ""
+
+msgid "There is no previous item in this list."
+msgstr ""
+
+msgid "expired"
+msgstr ""

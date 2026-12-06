@@ -44,6 +44,7 @@ class IPTVSubtitlesHandler:
         printDBG("IPTVSubtitlesHandler.__init__")
         self.subAtoms = []
         self.pailsOfAtoms = {}
+        self.saveCache = False
         self.CAPACITY = 10 * 1000 # 10s
         printDBG("IPTVSubtitlesHandler.__init__ self.CAPACITY = %s" % self.CAPACITY)
 
@@ -284,7 +285,7 @@ class IPTVSubtitlesHandler:
                     # workaround end
                     self._fillPailsOfAtoms()
                     if 1: #for tests
-                        if saveCache and len(self.subAtoms):
+                        if self.saveCache and len(self.subAtoms):
                             self._saveToCache(filePath)
                     return True
                 else:
@@ -295,7 +296,7 @@ class IPTVSubtitlesHandler:
 
     def _loadSubtitles(self, filePath, encoding):
         #printDBG("OpenSubOrg._loadSubtitles filePath[%s]" % filePath)
-        saveCache = True
+        self.saveCache = True
         self.subAtoms = []
         #time1 = time.time()
         sts = self._loadFromCache(filePath)
@@ -316,11 +317,11 @@ class IPTVSubtitlesHandler:
             except Exception:
                 printExc('EXCEPTION in OpenSubOrg._loadSubtitles')
         else:
-            saveCache = False
+            self.saveCache = False
 
         self._fillPailsOfAtoms()
 
-        if saveCache and len(self.subAtoms):
+        if self.saveCache and len(self.subAtoms):
             self._saveToCache(filePath)
 
         #time2 = time.time()

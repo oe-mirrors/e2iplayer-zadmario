@@ -186,6 +186,13 @@ class IPTVPicturePlayerWidget(Screen):
             'exit': self.key_exit,
             'back': self.key_exit,
             'ok': self.key_ok,
+            # the next / previous picture of the list: the list opens it (E2iPlayerWidget.zapToPicture)
+            'rigth_press': self.key_next,
+            'down_press': self.key_next,
+            'zap_next': self.key_next,
+            'left_press': self.key_prev,
+            'up_press': self.key_prev,
+            'zap_prev': self.key_prev,
         }, -1)
 
         self["status"] = Label()
@@ -317,6 +324,12 @@ class IPTVPicturePlayerWidget(Screen):
 
     def key_exit(self):
         self.close('key_exit')
+
+    def key_next(self):
+        self.close('zap_next')
+
+    def key_prev(self):
+        self.close('zap_prev')
 
     def key_play(self):
         if self.addParams['seq_mode']:
