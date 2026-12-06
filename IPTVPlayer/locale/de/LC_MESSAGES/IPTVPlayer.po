@@ -8021,3 +8021,59 @@ msgstr "nicht installiert (keine Bild-Untertitel in exteplayer3)"
 
 msgid "not loadable"
 msgstr "nicht ladbar"
+
+msgid "All audio tracks of an HLS stream into the file"
+msgstr "Alle Tonspuren eines HLS-Streams in die Datei"
+
+#, python-format
+msgid "Also use the accounts of GT IPTV Player Pro (%s)"
+msgstr "Auch die Konten von GT IPTV Player Pro verwenden (%s)"
+
+#, python-format
+msgid "Also use the portals of GT IPTV Player Pro (%s)"
+msgstr "Auch die Portale von GT IPTV Player Pro verwenden (%s)"
+
+msgid "Catch-up: minutes after the end:"
+msgstr "Mediathek: Minuten nach dem Ende:"
+
+msgid "Catch-up: minutes before the start:"
+msgstr "Mediathek: Minuten vor dem Beginn:"
+
+msgid "Hide categories containing (comma separated):"
+msgstr "Kategorien ausblenden, die Folgendes enthalten (durch Komma getrennt):"
+
+msgid "MyE2i sent the result of an older job - start the job again."
+msgstr ""
+"MyE2i hat das Ergebnis eines älteren Auftrags geschickt - bitte den "
+"Auftrag neu starten."
+
+msgid "No RSS / Atom feed at this address."
+msgstr "Unter dieser Adresse gibt es keinen RSS-/Atom-Feed."
+
+msgid "Rows per page of long seasons and lists"
+msgstr "Zeilen pro Seite bei langen Staffeln und Listen"
+
+msgid "Text files ytlist, urllist and feedlist are in:"
+msgstr "Verzeichnis von ytlist.txt, urllist.txt, feedlist.txt:"
+
+msgid "The portal denied access to this entry."
+msgstr "Das Portal hat den Zugriff auf diesen Eintrag verweigert."
+
+msgid "The portal has blocked this MAC address."
+msgstr "Das Portal hat diese MAC-Adresse gesperrt."
+
+msgid ""
+"The portal refused the stream: the maximum number of connections is "
+"reached."
+msgstr ""
+"Das Portal hat den Stream abgelehnt: Die maximale Anzahl an Verbindungen "
+"ist erreicht."
+
+msgid "There is no next item in this list."
+msgstr "In dieser Liste gibt es keinen nächsten Eintrag."
+
+msgid "There is no previous item in this list."
+msgstr "In dieser Liste gibt es keinen vorherigen Eintrag."
+
+msgid "expired"
+msgstr "abgelaufen"

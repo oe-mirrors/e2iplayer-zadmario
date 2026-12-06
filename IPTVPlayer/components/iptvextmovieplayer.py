@@ -12,7 +12,7 @@
 # LOCAL import
 ###################################################
 from Plugins.Extensions.IPTVPlayer.iptvdm.iptvdh import DMHelper
-from Plugins.Extensions.IPTVPlayer.iptvdm.downloaderhelpers import shellQuote
+from Plugins.Extensions.IPTVPlayer.iptvdm.downloaderhelpers import shellQuote, subtitleSidecarFiles
 from Plugins.Extensions.IPTVPlayer.tools.iptvtypes import strwithmeta
 from Plugins.Extensions.IPTVPlayer.components.cover import Cover3
 from Plugins.Extensions.IPTVPlayer.tools.iptvtools import printDBG, printExc, GetIPTVDMImgDir, GetBinDir, GetSubtitlesDir, eConnectCallback, \
@@ -70,6 +70,22 @@ import re
 import time
 import socket
 ###################################################
+
+
+def LoadPlayerMessage(item):
+    # one status line of the player as JSON. exteplayer3 cuts its PLAYBACK_OPEN message at about 2 KB (the url of a
+    # long stream link) and puts that unclosed text in front of every later message: the message is then the first
+    # '{"' from which the rest of the line is valid JSON (1:1 python3)
+    try:
+        return json.loads(item)
+    except ValueError:
+        pos = item.find('{"', 1)
+        while pos > 0:
+            try:
+                return json.loads(item[pos:])
+            except ValueError:
+                pos = item.find('{"', pos + 1)
+        raise
 
 
 ###################################################
@@ -1012,12 +1028,22 @@ class IPTVExtMoviePlayer(Screen):
         #####################################
 
         tracksTab = self.metaHandler.getSubtitlesTracks()
-        for trackIdx in range(len(tracksTab)):
-            name = '[{0}] {1}'.format(tracksTab[trackIdx]['lang'], tracksTab[trackIdx]['title'])
-            item = IPTVChoiceBoxItem(name, "", {'track_idx': trackIdx})
-            if (trackIdx + 1) == currIdx:
-                item.type = IPTVChoiceBoxItem.TYPE_ON
+        # the subtitle files next to the played file (Film.fr.srt, Film.fr.2.srt of a download) keep their order
+        # (_sidecarSubtitleFiles), a loaded one as its track; the other tracks come first
+        sidecars = [(self._subtitleTrackIdx(path), path) for path in self._sidecarSubtitleFiles()]
+        sidecarTracks = set(trackIdx for trackIdx, path in sidecars if trackIdx > -1)
+        rows = [(trackIdx, None) for trackIdx in range(len(tracksTab)) if trackIdx not in sidecarTracks] + sidecars
+        for trackIdx, path in rows:
+            if trackIdx > -1:
+                name = self._subtitleRowLabel(tracksTab[trackIdx]['lang'], tracksTab[trackIdx]['title'])
+                item = IPTVChoiceBoxItem(name, "", {'track_idx': trackIdx})
+                if (trackIdx + 1) == currIdx:
+                    item.type = IPTVChoiceBoxItem.TYPE_ON
+                else:
+                    item.type = IPTVChoiceBoxItem.TYPE_OFF
             else:
+                # not loaded yet: listed with the language of its name, chosen like a loaded file
+                item = IPTVChoiceBoxItem(self._subtitleRowLabel(self._subtitleFileLang(path), os_path.basename(path)), "", {'other': 'sidecar', 'path': path})
                 item.type = IPTVChoiceBoxItem.TYPE_OFF
             options.append(item)
         if len(embeddedTracksTab) and 'eplayer' == self.player and ExtePlayer3Cap('forcedonly'):
@@ -1059,6 +1085,13 @@ class IPTVExtMoviePlayer(Screen):
                     self.downloadSub()
                 elif option == 'download_suggested' and 'track' in ret:
                     self.downloadSub([ret['track']])
+                elif option == 'sidecar' and ret.get('path'):
+                    # a subtitle file next to the video: off with the embedded track, then loaded like "Load"
+                    self.playback['SubtitleTrack'] = {'id': -1}
+                    self.metaHandler.setEmbeddedSubtileTrackIdx(-1)
+                    self.extPlayerCmddDispatcher.setSubtitleTrack(-1)
+                    self.subHandler['embedded_handler'].flushSubtitles()
+                    self.openSubtitlesFromFileCallback(ret['path'])
             elif 'track_id' in ret:
                 self.metaHandler.setEmbeddedSubtileTrackIdx(ret['track_idx'])
                 self.metaHandler.setSubtitleIdx(-1)
@@ -1089,7 +1122,8 @@ class IPTVExtMoviePlayer(Screen):
             return False, 'missing file'
 
         ext = os_path.splitext(filePath)[1].lower().lstrip('.')
-        if ext not in self.NON_SUBTITLE_SIDE_EXTENSIONS:
+        # every format the file picker offers (mpl always, ssa/smi/ttml/... with the parser extension)
+        if ext not in self.NON_SUBTITLE_SIDE_EXTENSIONS and ext not in IPTVSubtitlesHandler.getSupportedFormats():
             return False, 'unsupported extension'
 
         try:
@@ -1176,21 +1210,13 @@ class IPTVExtMoviePlayer(Screen):
 
         printDBG("enableSubtitlesFromFile filePath[%s] encoding[%s]" % (filePath, encoding))
         if None != filePath:
-            lang = CParsingHelper.getSearchGroups(filePath, "_([a-z]{2})_[0-9]+?_[0-9]+?_[0-9]+?(:?\.%s)$" % '|\.'.join(IPTVSubtitlesHandler.getSupportedFormats()))[0]
+            lang = self._subtitleFileLang(filePath)
             try:
                 currDir, fileName = os_path.split(filePath)
             except Exception:
                 printExc()
                 return
-            trackIdx = -1
-            tracks = self.metaHandler.getSubtitlesTracks()
-            for idx in range(len(tracks)):
-                try:
-                    if os_path.samefile(tracks[idx]['path'], filePath):
-                        trackIdx = idx
-                        break
-                except Exception:
-                    printExc()
+            trackIdx = self._subtitleTrackIdx(filePath)
             if -1 == trackIdx:
                 trackIdx = self.metaHandler.addSubtitleTrack({"title": fileName, "id": "", "provider": "", "lang": lang, "delay_ms": 0, "path": filePath})
             self.metaHandler.setSubtitleIdx(trackIdx)
@@ -1217,33 +1243,104 @@ class IPTVExtMoviePlayer(Screen):
             self.setMoviePlayerConfig = False
             self.runConfigMoviePlayerCallback(True)
 
+    def _localVideoBase(self):
+        # the played local file without its extension; None for a stream and for the buffering file
+        fileSRC = self.fileSRC
+        tmpMatch = 'file://'
+        if fileSRC.startswith(tmpMatch):
+            fileSRC = fileSRC[len(tmpMatch):].replace('//', '/')
+        if not fileExists(fileSRC) or fileSRC.endswith('/.iptv_buffering.flv'):
+            return None
+        return os_path.splitext(fileSRC)[0]
+
+    def _sidecarSubtitleFiles(self):
+        # the subtitle files next to the played file, in the order the player prefers them: name.srt / name.vtt ...
+        # first (a download's subtitle in the language of the host setting, the one a player of the image takes too),
+        # then the ones saved with a download: name.de.srt, name.fr.2.srt - the box language first, then English, then
+        # any; name.fr.srt before name.fr.2.srt. Only files that read as subtitles: name.txt is mostly the description
+        # sidecar of a download
+        files = []
+        try:
+            name = self._localVideoBase()
+            if not name:
+                return files
+            boxLang = GetDefaultLang()
+            langs = ['.%s.' % boxLang] + (['.en.'] if boxLang != 'en' else [])
+
+            def langRank(path):
+                suffix = path[len(name):].lower()
+                for idx, lang in enumerate(langs):
+                    if suffix.startswith(lang):
+                        return (idx, suffix.count('.'), suffix)
+                return (len(langs), suffix.count('.'), suffix)
+            candidates = [name + '.' + ext for ext in IPTVSubtitlesHandler.getSupportedFormats()]
+            candidates += [path for path in sorted(subtitleSidecarFiles(name), key=langRank) if path not in candidates]
+            files = [path for path in candidates if self._detectSubtitleFile(path)[0]]  # also checks that the file is there
+        except Exception:
+            printExc()
+        return files
+
+    def _subtitleFileLang(self, filePath):
+        # the language of a subtitle file from its name: "<name>_de_000_000_000.srt" of the subtitle download, or a
+        # download's sidecar "Film.fr.srt" / "Film.fr.2.srt" next to the played "Film.mkv"; '' when it names none
+        exts = '|'.join(re.escape(ext) for ext in IPTVSubtitlesHandler.getSupportedFormats())
+        lang = CParsingHelper.getSearchGroups(filePath, r"_([a-z]{2})_[0-9]+?_[0-9]+?_[0-9]+?\.(?:%s)$" % exts)[0]
+        if lang:
+            return lang
+        try:
+            name = self._localVideoBase()
+            if name and filePath.startswith(name + '.'):
+                match = re.match(r'^([a-z]{2})(?:\.[0-9]{1,2})?\.(?:%s)$' % exts, filePath[len(name) + 1:], re.IGNORECASE)
+                if match:
+                    return match.group(1).lower()
+        except Exception:
+            printExc()
+        return ''
+
+    def _subtitleTrackIdx(self, filePath):
+        # the index of the remembered subtitle track of this file, -1 when it is none
+        tracks = self.metaHandler.getSubtitlesTracks()
+        for idx in range(len(tracks)):
+            try:
+                if os_path.samefile(tracks[idx]['path'], filePath):
+                    return idx
+            except Exception:
+                pass  # a remembered file that is gone
+        return -1
+
+    @staticmethod
+    def _subtitleRowLabel(lang, title):
+        # "[fr] Film.fr.srt"; without a language only the name (not "[] Film.srt")
+        return '[{0}] {1}'.format(lang, title) if lang else title
+
+    def _autoEnableSubtitleFile(self):
+        # setting "auto enable": a subtitle file next to a played file
+        if not self.subConfig['auto_enable']:
+            return
+        files = self._sidecarSubtitleFiles()
+        if files:
+            self.openSubtitlesFromFileCallback(files[0])
+
     def enableSubtitles(self, encoding='utf-8'):
         printDBG("enableSubtitles")
         if self.isClosing:
             return
         track = self.metaHandler.getSubtitleTrack()
         if None == track:
-            if not self.metaHandler.hasSubtitlesTracks() and self.subConfig['auto_enable']:
-                fileSRC = self.fileSRC
-                tmpMatch = 'file://'
-                if fileSRC.startswith(tmpMatch):
-                    fileSRC = fileSRC[len(tmpMatch):].replace('//', '/')
-                if fileExists(fileSRC) and not fileSRC.endswith('/.iptv_buffering.flv'):
-                    subFile = ''
-                    try:
-                        name, ext = os_path.splitext(fileSRC)
-                        for ext in IPTVSubtitlesHandler.getSupportedFormats():
-                            if fileExists(name + '.' + ext):
-                                subFile = name + '.' + ext
-                                break
-                    except Exception:
-                        printExc()
-                    if '' != subFile:
-                        self.openSubtitlesFromFileCallback(subFile)
+            if not self.metaHandler.hasSubtitlesTracks():
+                self._autoEnableSubtitleFile()
             return
 
         printDBG("enableSubtitles track[%s]" % track)
         path = track['path']
+        if path and not fileExists(path):
+            # a remembered subtitle file that is gone (deleted or renamed): forgotten without an error, the search
+            # for one next to the video runs instead (also when other tracks are remembered - none of them was
+            # the chosen one)
+            printDBG("enableSubtitles file gone, track dropped [%s]" % path)
+            self.metaHandler.removeSubtitleTrack(self.metaHandler.getSubtitleIdx())
+            self._autoEnableSubtitleFile()
+            return
         sts = self.subHandler['handler'].loadSubtitles(path, encoding)
         if not sts:
             # we will remove this subtitles track as it is can not be used
@@ -2222,7 +2319,7 @@ class IPTVExtMoviePlayer(Screen):
                 item = item[:-1]
             if item.startswith('{'):
                 try:
-                    obj = json.loads(item)
+                    obj = LoadPlayerMessage(item)
                     #printDBG("Status object [%r]" % obj)
                     key = list(obj.keys())[0]
                     obj = obj[key]

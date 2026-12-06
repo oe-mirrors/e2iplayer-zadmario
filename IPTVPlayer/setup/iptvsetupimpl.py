@@ -33,7 +33,7 @@ import sys
 
 # raise it when the setup has to run once more after an update (new tools, new feed files);
 # runMain() starts the setup on its own when the saved value differs
-SETUP_VERSION = '2026.11.28.1'
+SETUP_VERSION = '2026.12.06.1'
 
 # binary feed of this repository (feed/, built and published by GitHub Actions);
 # the hidden option binaryfeedurl overrides it for tests
@@ -154,13 +154,16 @@ class IPTVSetupImpl:
         self.wgetVersion = '1.19.2'
         self.uchardetVersion = '0.0.6'
         self.f4mdumpVersion = '0.82'
-        self.hlsdlVersion = '0.40'
+        self.hlsdlVersion = '0.41'
         self.cmdwrapVersion = '2'
         self.dukVersion = 6  # VER_FOR_IPTV of the iptvplayer patch
         self.subparserVersion = '0.9.1'
         self.gstplayerVersion = {'0.10': 20, '1.0': 10021}
         self.exteplayer3Version = 50
-        self.curlVersion = '7.60.0'  # plain curl only; curl-impersonate has no minimum (see _curl)
+        self.curlVersion = '7.60.0'  # plain curl (_curlMinVer)
+        # curl-impersonate 2.3.3 (chrome152) reports its curl as 8.23.0, 2.2.3 as 8.22.0
+        self.curlImpersonateVersion = '8.23.0'
+        self.qjsVersion = '0.18.0'  # quickjs-ng, navigator.userAgent "quickjs-ng/<version>"
 
     def __del__(self):
         printDBG("IPTVSetupImpl.__del__ -------------------------------")
@@ -443,12 +446,16 @@ class IPTVSetupImpl:
         def _curl(code, data):
             return code == 0 and re.search(r'(^|\n)curl [0-9]', data) is not None
 
-        def _curlMinVer(code, data):
-            # unlike curl-impersonate (_curl, runs-at-all check only), plain curl gets a minimum so
-            # an ancient but working image curl is still offered the newer one from the binary feed
+        def _curlMinVer(code, data, minimum=None):
+            # a minimum so an ancient but working curl is still offered the newer one from the binary feed
+            # (plain curl; curl-impersonate with the curl version of its release)
             if code != 0:
                 return False
-            return _verAtLeast(_version(r'(?:^|\n)curl ([0-9]+\.[0-9]+(?:\.[0-9]+)?)', data), self.curlVersion)
+            return _verAtLeast(_version(r'(?:^|\n)curl ([0-9]+\.[0-9]+(?:\.[0-9]+)?)', data), minimum or self.curlVersion)
+
+        def _qjsMinVer(code, data):
+            # quickjs-ng prints its version with the test output; any other qjs (Bellard's) only counts as usable
+            return '@@QJS@@' in data and _verAtLeast(_version(r'quickjs-ng/([0-9]+\.[0-9]+(?:\.[0-9]+)?)', data), self.qjsVersion)
 
         subparserPath = resolveFilename(SCOPE_PLUGINS, 'Extensions/IPTVPlayer/libs/iptvsubparser/_subparser.so')
         subparserCmd = GetPyScriptCmd('modver') + ' "%s" iptvsubparser _subparser 2>&1' % resolveFilename(SCOPE_PLUGINS, 'Extensions/IPTVPlayer/libs/')
@@ -498,8 +505,9 @@ class IPTVSetupImpl:
              'desc': _('Duktape is an embeddable Javascript engine, with a focus on portability and compact footprint.\n').strip()},
             {'name': 'qjs', 'file': 'qjs', 'option': opt.qjspath, 'install': '/usr/bin/qjs',
              'paths': [opt.qjspath.value, '/usr/bin/qjs', 'qjs'],
-             'detect': lambda p: '"%s" -e "print(\'@@QJS@@\')" 2>&1' % p,
-             'valid': lambda code, data: '@@QJS@@' in data},
+             'detect': lambda p: '"%s" -e "print(\'@@QJS@@\', typeof navigator == \'object\' ? navigator.userAgent : \'\')" 2>&1' % p,
+             'valid': _qjsMinVer,
+             'usable': lambda code, data: '@@QJS@@' in data},
             {'name': 'f4mdump', 'file': 'f4mdump', 'option': opt.f4mdumppath, 'install': '/usr/bin/f4mdump',
              'paths': ['/usr/bin/f4mdump', GetBinDir('f4mdump')],
              'detect': lambda p: '"%s" 2>&1' % p, 'valid': _minVer(r"F4MDump v([0-9.]+?)[^0-9.]", self.f4mdumpVersion),
@@ -518,7 +526,8 @@ class IPTVSetupImpl:
             {'name': 'curl-impersonate', 'file': 'curl-impersonate', 'option': opt.curlimpersonatepath, 'install': '/usr/bin/curl-impersonate',
              'paths': [opt.curlimpersonatepath.value, '/usr/bin/curl-impersonate', '/usr/local/bin/curl-impersonate'],
              'detect': lambda p: '"%s" --version 2>&1' % p,
-             'valid': _curl},
+             'valid': lambda code, data: _curlMinVer(code, data, self.curlImpersonateVersion),
+             'usable': _curl},
             {'name': 'exteplayer3', 'option': opt.exteplayer3path,
              'paths': ['/usr/bin/exteplayer3', GetBinDir('exteplayer3')],
              'detect': lambda p: '"%s" 2>&1' % p,

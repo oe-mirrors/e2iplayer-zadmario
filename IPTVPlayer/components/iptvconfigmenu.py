@@ -113,6 +113,9 @@ config.plugins.iptvplayer.hls_out_container = ConfigSelection(default="auto", ch
 config.plugins.iptvplayer.file_out_container = ConfigSelection(default="auto", choices=[("auto", _("Automatic")), ("matroska", "MKV"), ("mp4", "MP4"), ("mpegts", "TS")])
 # container of DASH (MPD) downloads, which ffmpeg muxes; a host may still set its own (ff_out_container)
 config.plugins.iptvplayer.dash_out_container = ConfigSelection(default="matroska", choices=[("matroska", "MKV"), ("mp4", "MP4"), ("mpegts", "TS")])
+# an HLS link with "[Language]" in its name: its master's other audio renditions as further tracks of the downloaded
+# file (FFMPEGDownloader, iptv_extra_audios), or only the link's own audio
+config.plugins.iptvplayer.download_all_audio = ConfigYesNo(default=True)
 
 config.plugins.iptvplayer.AktualizacjaWmenu = ConfigYesNo(default=True)
 config.plugins.iptvplayer.sortuj = ConfigYesNo(default=True)
@@ -678,6 +681,7 @@ class ConfigMenu(ConfigBaseWidget):
             list.append(getConfigListEntry(_("File format of HLS (M3U8) downloads"), config.plugins.iptvplayer.hls_out_container))
             list.append(getConfigListEntry(_("File format of single video files (FFmpeg)"), config.plugins.iptvplayer.file_out_container))
             list.append(getConfigListEntry(_("File format of DASH (MPD) downloads"), config.plugins.iptvplayer.dash_out_container))
+            list.append(getConfigListEntry(_("All audio tracks of an HLS stream into the file"), config.plugins.iptvplayer.download_all_audio))
 
             list.append(getConfigListEntry(_("%s e-mail") % ('My JDownloader'), config.plugins.iptvplayer.myjd_login))
             list.append(getConfigListEntry(_("%s password") % ('My JDownloader'), config.plugins.iptvplayer.myjd_password))
