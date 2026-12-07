@@ -61,6 +61,7 @@ OMDB_API_URL = "https://www.omdbapi.com/"
 
 CACHE_TTL = 7 * 24 * 3600  # titles which were found
 CACHE_TTL_MISS = 24 * 3600  # titles no service knows
+EPISODE_STILLS_RECHECK = 6 * 3600  # 16:9 stills of a season that lack a listed episode: asked again after
 CACHE_MAX_ENTRIES = 1000
 
 # country of the age rating where it is not the language code itself
@@ -899,7 +900,7 @@ def _cinemetaImages169(provider, mediaType, title, year, imdbId, season, width):
 _IMAGES169 = {"TMDb": _tmdbImages169, "IMDb": _imdbImages169, "TVmaze": _tvmazeImages169, "Cinemeta": _cinemetaImages169}
 
 
-def _images169(mediaType, title, year, imdbId, season, width):
+def _images169(mediaType, title, year, imdbId, season, width, episodes=None):
     # {"url": picture} (the title's) or {"episodes": {"number": picture}} of a season ("" = the title's); {} when
     # no service has one. Cached like the details
     title = (title or "").strip()
@@ -915,16 +916,33 @@ def _images169(mediaType, title, year, imdbId, season, width):
     if not providers:
         return {}
     what = "|".join(("169", mediaType, _cleanTitle(title), year, imdbId, season, str(width)))
-    return _lookup(providers, what, lambda p: _IMAGES169[p.NAME](p, mediaType, title, year, imdbId, season, width))
+
+    def find(p):
+        result = _IMAGES169[p.NAME](p, mediaType, title, year, imdbId, season, width)
+        if result and season != "":
+            result = dict(result, fetched=int(time.time()))
+        return result
+
+    current = None
+    if season != "" and episodes:
+        wanted = set(int(e) for e in episodes if str(e).isdigit())
+
+        def current(meta):
+            # a season whose asked episode has no picture yet (aired after the season was cached, the service
+            # adds its still later): asked again, at most every EPISODE_STILLS_RECHECK
+            have = set(int(k) for k in (meta.get("episodes") or {}) if str(k).isdigit())
+            return wanted <= have or time.time() - (meta.get("fetched") or 0) < EPISODE_STILLS_RECHECK
+    return _lookup(providers, what, find, current=current)
 
 
-def getSeasonImages169(title, year="", season="", imdbId="", width=300):
+def getSeasonImages169(title, year="", season="", imdbId="", width=300, episodes=None):
     # {episode number: 16:9 picture url} of one season of a series, {} when no service has any. One request
-    # per season and service, cached
+    # per season and service, cached; episodes: the numbers the caller lists - one of them without a picture
+    # asks the services again (see _images169)
     season = str(season or "").strip()
     if not season.isdigit():
         return {}
-    result = _images169("tv", title, year, imdbId, season, width)
+    result = _images169("tv", title, year, imdbId, season, width, episodes)
     return {int(k): v for k, v in (result.get("episodes") or {}).items()}
 
 
@@ -932,7 +950,7 @@ def getImage169(mediaType, title="", year="", season="", episode="", imdbId="", 
     # one 16:9 picture: the still of season / episode when both are given, else the title's backdrop. "" when no
     # service has one - the caller keeps its own picture then.
     if mediaType == "tv" and str(season or "").strip().isdigit() and str(episode or "").strip().isdigit():
-        return getSeasonImages169(title, year, season, imdbId, width).get(int(episode), "")
+        return getSeasonImages169(title, year, season, imdbId, width, [episode]).get(int(episode), "")
     return _images169(mediaType, title, year, imdbId, "", width).get("url", "")
 
 
@@ -978,14 +996,16 @@ def getInfoQuery(cItem):
     return dict(query) if query else None
 
 
-def _lookup(providers, what, find, accept=None):
+def _lookup(providers, what, find, accept=None, current=None):
     # first non-empty answer of the providers that accept() takes, cached; the cache key holds
     # the provider chain, so other settings do not get old answers
     chain = ",".join(p.NAME + (":" + p.lang if hasattr(p, "lang") else "") for p in providers)
     key = ensure_str(chain + "|" + what)  # e2ijson gives the cache keys back as UTF-8 str on Python 2
     meta = gCache.get(key)
-    if meta is not None:
+    if meta is not None and (current is None or current(meta)):
         return meta
+    # an older answer that is asked again (current() is False): kept when the services find nothing now
+    stale = meta or {}
     answered = True
     for provider in providers:
         try:
@@ -1000,6 +1020,10 @@ def _lookup(providers, what, find, accept=None):
             return meta
         if meta is None:
             answered = False
+    if stale:
+        # not asked again before the time of a miss
+        gCache.put(key, stale, CACHE_TTL_MISS)
+        return stale
     if answered:
         gCache.put(key, {}, CACHE_TTL_MISS)
     return {}  # a service gave no answer: not cached, tried again next time

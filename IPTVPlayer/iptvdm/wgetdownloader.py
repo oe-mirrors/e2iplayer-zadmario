@@ -296,6 +296,7 @@ class WgetDownloader(BaseDownloader, SidecarMixin):
                 self.sidecarEnabled = False
                 self.sidecarTxt = ''
                 self.sidecarImg = ''
+                self._clearSubtitleData()
 
         if self.infoFrom == WgetDownloader.INFO.FROM_DOTS:
             info = "--progress=dot:default"
@@ -442,7 +443,8 @@ class WgetDownloader(BaseDownloader, SidecarMixin):
         elif self.remoteFileSize > 0 and self.remoteFileSize > self.localFileSize:
             self.status = DMHelper.STS.INTERRUPTED
         else:
-            if self.ffmpegPostEnabled:
+            # buffered playback (allowFinalRename off): no remux of the buffer file
+            if self.ffmpegPostEnabled and self.allowFinalRename:
                 self.status = DMHelper.STS.POSTPROCESSING
                 self.doStartPostProcess()
                 return

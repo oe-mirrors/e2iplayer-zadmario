@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# Last Modified: 2026-07-26
+# Last Modified: 2026-12-07 LCD cover of a download with an umlaut in its name (Python 2)
 # Updated to resolve renamed video files (.mp4 -> .mkv and similar) for play/remove actions,
 # extend archive video detection, ignore non-subtitle sidecar text files,
 # and delete related sidecar files with immediate list refresh on remove. - Kamikaze24
@@ -159,6 +159,8 @@ class IPTVDMWidget(Screen):
 
         self.localMode = False
         self.localFiles = []
+        self.tmpSeen = set()
+        self.tmpDMPaths = {}
         self.console = eConsoleAppContainer()
         self.console_appClosed_conn = eConnectCallback(self.console.appClosed, self.refreshFinished)
         self.console_stderrAvail_conn = eConnectCallback(self.console.stderrAvail, self.refreshNewData)
@@ -178,6 +180,7 @@ class IPTVDMWidget(Screen):
         self.localFiles = self.tmpList
         self.tmpList = []
         self.tmpData = ''
+        self.tmpSeen = set()
         self.underRefreshing = False
         self.reloadList(True)
 
@@ -193,6 +196,17 @@ class IPTVDMWidget(Screen):
         else:
             self.tmpData = ''
 
+        # existing paths of the DM items, resolved once per scan (the stat/glob of _getExistingFilePath() used to
+        # run per file x DM item); rebuilt per chunk since currList may change mid-scan
+        dmPaths = set()
+        for item2 in self.currList:
+            try:
+                dmPaths.add(self.tmpDMPaths[item2.fileName])
+            except KeyError:
+                item2FileName = self._getExistingFilePath(item2.fileName)
+                self.tmpDMPaths[item2.fileName] = item2FileName
+                dmPaths.add(item2FileName)
+
         for item in newFiles:
             params = item.split('//')
             if 4 > len(params):
@@ -204,15 +218,12 @@ class IPTVDMWidget(Screen):
             if not fileName:
                 continue
 
-            skip = False
-            for item2 in self.currList:
-                item2FileName = self._getExistingFilePath(item2.fileName)
-                printDBG("AAA:[%s]\nBBB:[%s]" % (item2FileName, fileName))
-                if fileName == item2FileName:
-                    skip = True
-                    break
-            if skip:
+            if fileName in dmPaths:
                 continue
+            # never list the same file twice in one scan
+            if fileName in self.tmpSeen:
+                continue
+            self.tmpSeen.add(fileName)
 
             listItem = DMItemBase(url=fileName, fileName=fileName)
             try:
@@ -224,6 +235,9 @@ class IPTVDMWidget(Screen):
             self.tmpList.append(listItem)
 
     def _getArchiveFilePath(self, fileName):
+        # only real video files become Archive entries: a sidecar (x.jpg, x.txt, x.srt next to every download)
+        # used to be mapped onto the video with its base name, a second / third "x.mkv" row - lsdir lists the
+        # video itself anyway (1:1 python3)
         fileName = ensure_str(fileName).strip()
         if fileName.startswith('.'):
             return None
@@ -231,15 +245,6 @@ class IPTVDMWidget(Screen):
         fullPath = os_path.join(config.plugins.iptvplayer.NaszaSciezka.value, fileName)
         if self._isVideoFile(fullPath):
             return fullPath
-
-        baseName, ext = os_path.splitext(fullPath)
-        if ext.lower() in self.VIDEO_FILE_EXTENSIONS:
-            return None
-
-        for candidate in self._getPossibleVideoFiles(baseName):
-            if os_path.exists(candidate):
-                printDBG("IPTVDMWidget._getArchiveFilePath substitute [%s] -> [%s]" % (fullPath, candidate))
-                return candidate
         return None
 
     def _isVideoFile(self, fileName):
@@ -356,6 +361,8 @@ class IPTVDMWidget(Screen):
             self.underRefreshing = True
             self.tmpList = []
             self.tmpData = ''
+            self.tmpSeen = set()
+            self.tmpDMPaths = {}
             lsdirPath = GetLsdirPath()
             try:
                 os_chmod(lsdirPath, 0o777)
@@ -604,7 +611,9 @@ class IPTVDMWidget(Screen):
             for name in (playFileName, getattr(item, 'fileName', '')):
                 if not name:
                     continue
-                jpg = os_path.splitext(name)[0] + '.jpg'
+                # Python 2: a unicode name with an umlaut ("Plan A - Die Rache der Überlebenden.mkv") made
+                # os.stat() raise UnicodeEncodeError and the download had no LCD cover - the path as utf-8 str
+                jpg = os_path.splitext(ensure_str(name))[0] + '.jpg'
                 if os_path.isfile(jpg) and os_path.getsize(jpg) > 0:
                     return jpg
             meta = getattr(getattr(item, 'url', None), 'meta', None)

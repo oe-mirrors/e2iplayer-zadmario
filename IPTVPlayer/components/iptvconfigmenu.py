@@ -116,6 +116,10 @@ config.plugins.iptvplayer.dash_out_container = ConfigSelection(default="matroska
 # an HLS link with "[Language]" in its name: its master's other audio renditions as further tracks of the downloaded
 # file (FFMPEGDownloader, iptv_extra_audios), or only the link's own audio
 config.plugins.iptvplayer.download_all_audio = ConfigYesNo(default=True)
+# subtitles a link brings along (external_sub_tracks) saved with a download: next to the file (name.de.srt), or put
+# into the file when it is an MKV (else next to it as well); languages: the box language and English, or all of them
+config.plugins.iptvplayer.download_subtitles = ConfigSelection(default="off", choices=[("off", _("No")), ("srt", ".srt"), ("mkv", "MKV / .srt")])
+config.plugins.iptvplayer.download_subtitles_lang = ConfigSelection(default="auto", choices=[("auto", _("System language") + " + " + _("English")), ("all", _("All"))])
 
 config.plugins.iptvplayer.AktualizacjaWmenu = ConfigYesNo(default=True)
 config.plugins.iptvplayer.sortuj = ConfigYesNo(default=True)
@@ -682,6 +686,8 @@ class ConfigMenu(ConfigBaseWidget):
             list.append(getConfigListEntry(_("File format of single video files (FFmpeg)"), config.plugins.iptvplayer.file_out_container))
             list.append(getConfigListEntry(_("File format of DASH (MPD) downloads"), config.plugins.iptvplayer.dash_out_container))
             list.append(getConfigListEntry(_("All audio tracks of an HLS stream into the file"), config.plugins.iptvplayer.download_all_audio))
+            list.append(getConfigListEntry(_("Subtitles"), config.plugins.iptvplayer.download_subtitles))
+            list.append(getConfigListEntry(_("Subtitle languages"), config.plugins.iptvplayer.download_subtitles_lang))
 
             list.append(getConfigListEntry(_("%s e-mail") % ('My JDownloader'), config.plugins.iptvplayer.myjd_login))
             list.append(getConfigListEntry(_("%s password") % ('My JDownloader'), config.plugins.iptvplayer.myjd_password))
