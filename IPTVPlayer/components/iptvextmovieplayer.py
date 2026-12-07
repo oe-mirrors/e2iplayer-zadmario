@@ -33,6 +33,8 @@ from Plugins.Extensions.IPTVPlayer.components.iptvlcd import IPTVExtMoviePlayerC
 from Plugins.Extensions.IPTVPlayer.libs.pCommon import CParsingHelper
 ###################################################
 from Plugins.Extensions.IPTVPlayer.libs.urlparser import urlparser
+from Plugins.Extensions.IPTVPlayer.libs.subtitlesmatch import langCode, langName
+from Plugins.Extensions.IPTVPlayer.libs import localmpd
 from Plugins.Extensions.IPTVPlayer.libs.chapters import parseChapters, chapterIndexAt, chapterLabel, formatTime
 from Plugins.Extensions.IPTVPlayer.components.ihost import ArticleContent
 from Plugins.Extensions.IPTVPlayer.p2p3.manipulateStrings import iterDictItems, iterDictKeys, ensure_str
@@ -460,6 +462,10 @@ class IPTVExtMoviePlayer(Screen):
         # exteplayer3 188: only forced subtitle cues (so1/so0), dual mono channel (am<n>: 0 left, 1 stereo, 2 right)
         self.forcedSubtitlesOnly = False
         self.audioChannel = 1
+        # the remembered audio track is checked once against the track list of the player (_restoreAudioTrack)
+        self.audioTrackRestored = False
+        # its track id until the player reports the first position (a switch before that loses --start)
+        self.pendingAudioTrack = None
         # resumed with --start: the infobar once the player knows the length
         self.showInfoBarAtLength = False
         self.downloader = additionalParams.get('downloader', None)
@@ -946,6 +952,32 @@ class IPTVExtMoviePlayer(Screen):
         self.videoOptionSelectionChanged(ret)
         self.selectVideoOptions()
 
+    @staticmethod
+    def _trackLabel(track, trackIdx, count):
+        # "[AAC] German" for a stream language tag "ger"/"deu"; the tag "und" (ISO 639-2: undetermined, set by
+        # many encoders when nobody entered a language) or an empty one leaves just the codec - with the track
+        # number when there are several; any other name (a stream title like "Deutsch (AD)") as it is.
+        # The track title (exteplayer3 "t") tells two tracks of one language apart: "Deutsch (Klare Sprache)",
+        # "Französisch (Audiodeskription) AD" as it is when it names the language, else in brackets after
+        # it ("English (Commentary)"); muxer names ("SoundHandler") and a title that only repeats the language
+        # are left out
+        name = str(track.get('name', '')).strip()
+        undetermined = name.lower() in ('', 'und', 'unknown', 'n/a')
+        if undetermined:
+            name = '%d' % (trackIdx + 1) if count > 1 else ''
+        elif len(name) <= 3 and langCode(name):
+            name = _(langName(name))
+        else:
+            name = _(name)
+        title = ' '.join(str(track.get('t', '') or '').split())
+        lower = title.lower()
+        if title and not ('handler' in lower or 'iso media' in lower or lower in ('und', 'unknown', 'n/a', name.lower(), str(track.get('name', '')).strip().lower())):
+            if undetermined or name.lower() in lower:
+                name = title
+            else:
+                name = '%s (%s)' % (name, title)
+        return ('[%s] %s' % (track.get('encode', ''), name)).strip()
+
     def selectAudioTrack(self):
         printDBG("selectAudioTrack")
         tracksTab = self.playback['AudioTracks']
@@ -955,7 +987,7 @@ class IPTVExtMoviePlayer(Screen):
             currentId = self.playback['AudioTrack'].get('id', -1)
             currIdx = 0
             for trackIdx in range(len(tracksTab)):
-                name = '[{0}] {1}'.format(tracksTab[trackIdx]['encode'], _(tracksTab[trackIdx]['name']))
+                name = self._trackLabel(tracksTab[trackIdx], trackIdx, len(tracksTab))
                 item = IPTVChoiceBoxItem(name, "", {'track_id': tracksTab[trackIdx]['id'], 'track_idx': trackIdx})
                 if tracksTab[trackIdx]['id'] == currentId:
                     item.type = IPTVChoiceBoxItem.TYPE_ON
@@ -982,11 +1014,55 @@ class IPTVExtMoviePlayer(Screen):
                 self.extPlayerCmddDispatcher.setAudioChannel(ret['audio_channel'])
             elif 'track_id' in ret and ret['track_id'] != self.playback['AudioTrack'].get('id', -1):
                 self.metaHandler.setAudioTrackIdx(ret.get('track_idx', -1))
+                tracksTab = self.playback['AudioTracks']
+                if 0 <= ret.get('track_idx', -1) < len(tracksTab):
+                    self.metaHandler.setAudioTrackLang(self._audioTrackKey(tracksTab[ret['track_idx']]))
                 self.extPlayerCmddDispatcher.setAudioTrack(ret['track_id'])
                 if self.audioChannel != 1:
                     # a dual mono channel belongs to the track it was chosen for
                     self.audioChannel = 1
                     self.extPlayerCmddDispatcher.setAudioChannel(1)
+
+    @staticmethod
+    def _audioTrackKey(track):
+        # language tag + title of a track: the remembered choice survives another order of the tracks (YouTube: the
+        # "Audio track" option puts the original or the box language first, ARTE: the site language)
+        return '%s|%s' % (str(track.get('name', '') or '').strip().lower(), str(track.get('t', '') or '').strip())
+
+    def _restoreAudioTrack(self):
+        # once, when the player has sent its track list and the current track: the start index (-t / -i from the
+        # metadata) may point at another language now - switch to the track of the remembered language
+        if self.audioTrackRestored or not self.playback['AudioTracks'] or self.playback['AudioTrack'].get('id', -1) < 0:
+            return
+        self.audioTrackRestored = True
+        key = self.metaHandler.getAudioTrackLang()
+        if not key:
+            return
+        lang, title = key.split('|', 1) if '|' in key else (key, '')
+        if lang in ('', 'und') and not title:
+            # nothing that tells the tracks apart: the start index stays
+            return
+        tracksTab = self.playback['AudioTracks']
+        keys = [self._audioTrackKey(track) for track in tracksTab]
+        if keys.count(key) == 1:
+            idx = keys.index(key)
+        elif key in keys:
+            return
+        else:
+            # the same language under another title
+            langs = [k.split('|', 1)[0] for k in keys]
+            if lang in ('', 'und') or lang not in langs:
+                return
+            idx = langs.index(lang)
+        if tracksTab[idx]['id'] != self.playback['AudioTrack'].get('id', -1):
+            printDBG("IPTVExtMoviePlayer._restoreAudioTrack [%s] -> track %d" % (key, idx))
+            self.metaHandler.setAudioTrackIdx(idx)
+            if 0 < self.playback['CurrentTime']:
+                self.extPlayerCmddDispatcher.setAudioTrack(tracksTab[idx]['id'])
+            else:
+                # not playing yet: exteplayer3 starts at 0 instead of the --start position when the track changes
+                # before the first packet - switched with the first position (playbackUpdateInfo CurrentTime)
+                self.pendingAudioTrack = tracksTab[idx]['id']
 
     def _dualMonoSelectable(self):
         # a track of at most two channels (the player reports "c" since v186, 0 when unknown)
@@ -1018,7 +1094,7 @@ class IPTVExtMoviePlayer(Screen):
 
         #####################################
         for trackIdx in range(len(embeddedTracksTab)):
-            name = '[{0}] {1}'.format(embeddedTracksTab[trackIdx]['encode'], _(embeddedTracksTab[trackIdx]['name']))
+            name = self._trackLabel(embeddedTracksTab[trackIdx], trackIdx, len(embeddedTracksTab))
             item = IPTVChoiceBoxItem(name, "", {'track_id': embeddedTracksTab[trackIdx]['id'], 'track_idx': trackIdx})
             if embeddedTracksTab[trackIdx]['id'] == embeddedTrackId:
                 item.type = IPTVChoiceBoxItem.TYPE_ON
@@ -1662,6 +1738,9 @@ class IPTVExtMoviePlayer(Screen):
                     prevCTime = self.playback['CurrentTime']
                     self.playback['CurrentTime'] = stsObj['CurrentTime']
                     if 0 < self.playback['CurrentTime']:
+                        if self.pendingAudioTrack is not None:
+                            trackId, self.pendingAudioTrack = self.pendingAudioTrack, None
+                            self.extPlayerCmddDispatcher.setAudioTrack(trackId)
                         self.playback['StartGoToSeekTime'] = self.playback['CurrentTime']
                         diff = self.playback['CurrentTime'] - prevCTime
                         if diff > 0 and diff < 3: # CurrentTime in seconds
@@ -2259,6 +2338,9 @@ class IPTVExtMoviePlayer(Screen):
             params['id'] = int(obj['id'])
             params['encode'] = str(obj['e'][2:])
             params['name'] = str(obj['n'])
+            if obj.get('t'):
+                # the track title ("Deutsch (Klare Sprache)"): _trackLabel, _audioTrackKey
+                params['t'] = ensure_str(obj['t'])
             if video:
                 params['frame_rate'] = float(obj['f']) / 1000.0
                 params['width'] = int(obj['w'])
@@ -2360,11 +2442,13 @@ class IPTVExtMoviePlayer(Screen):
                     tmpTrack = _mapTrack(obj)
                     if tmpTrack.get('id', -1) > -1:
                         self.playbackUpdateInfo({'AudioTrack': tmpTrack})
+                        self._restoreAudioTrack()
                 elif "a_l" == key:
                     tracks = []
                     for item in obj:
                         tracks.append(_mapTrack(item))
                     self.playbackUpdateInfo({'AudioTracks': tracks})
+                    self._restoreAudioTrack()
                 elif "s_c" == key:
                     tmpTrack = _mapTrack(obj)
                     if tmpTrack.get('id', -1) > -1:
@@ -2752,7 +2836,12 @@ class IPTVExtMoviePlayer(Screen):
 
             audioUri = ''
             videoUri = self.fileSRC
-            if self.fileSRC.startswith('merge://') and 'audio_url' in tmpUri.meta and 'video_url' in tmpUri.meta:
+            multiAudioUri = localmpd.localMultiAudioUrl(tmpUri.meta) if self.fileSRC.startswith('merge://') else None
+            if multiAudioUri:
+                # a video with several audio languages (YouTube): a local DASH manifest of the video and every
+                # language, the languages are switched in the audio menu (-x takes only one separate audio file)
+                videoUri = multiAudioUri
+            elif self.fileSRC.startswith('merge://') and 'audio_url' in tmpUri.meta and 'video_url' in tmpUri.meta:
                 audioUri = tmpUri.meta['audio_url']
                 videoUri = tmpUri.meta['video_url']
                 sts, audioUri = CreateTmpFile('.iptv_audio_uri', audioUri)
