@@ -33,7 +33,7 @@ import sys
 
 # raise it when the setup has to run once more after an update (new tools, new feed files);
 # runMain() starts the setup on its own when the saved value differs
-SETUP_VERSION = '2026.12.06.1'
+SETUP_VERSION = '2026.12.07.1'
 
 # binary feed of this repository (feed/, built and published by GitHub Actions);
 # the hidden option binaryfeedurl overrides it for tests
@@ -161,8 +161,13 @@ class IPTVSetupImpl:
         self.gstplayerVersion = {'0.10': 20, '1.0': 10021}
         self.exteplayer3Version = 50
         self.curlVersion = '7.60.0'  # plain curl (_curlMinVer)
-        # curl-impersonate 2.3.3 (chrome152) reports its curl as 8.23.0, 2.2.3 as 8.22.0
+        # curl-impersonate 2.3.3 (chrome152) reports its curl as 8.23.0, 2.2.3 as 8.22.0. Its own version
+        # ("curl-impersonate/2.3.3": OE-A builds, our feed) counts first; the release builds since 2.3.0 say
+        # "curl-impersonate/local" and all bring curl 8.23.0: with that curl the libraries of the version line
+        # must be those of 2.3.3 (2.3.2: zlib/1.3.2)
+        self.curlImpersonateRelease = '2.3.3'
         self.curlImpersonateVersion = '8.23.0'
+        self.curlImpersonateLibs = {'zlib': '1.4', 'zstd': '1.6.0'}
         self.qjsVersion = '0.18.0'  # quickjs-ng, navigator.userAgent "quickjs-ng/<version>"
 
     def __del__(self):
@@ -453,6 +458,19 @@ class IPTVSetupImpl:
                 return False
             return _verAtLeast(_version(r'(?:^|\n)curl ([0-9]+\.[0-9]+(?:\.[0-9]+)?)', data), minimum or self.curlVersion)
 
+        def _curlImpMinVer(code, data):
+            if not _curlMinVer(code, data, self.curlImpersonateVersion):
+                return False
+            own = _version(r'curl-impersonate/([0-9]+(?:\.[0-9]+)+)', data)
+            if own:
+                return _verAtLeast(own, self.curlImpersonateRelease)
+            if _verTuple(_version(r'(?:^|\n)curl ([0-9]+\.[0-9]+(?:\.[0-9]+)?)', data)) > _verTuple(self.curlImpersonateVersion):
+                return True
+            for lib, minimum in self.curlImpersonateLibs.items():
+                if not _verAtLeast(_version(r'\s' + lib + r'/([0-9]+(?:\.[0-9]+)*)', data), minimum):
+                    return False
+            return True
+
         def _qjsMinVer(code, data):
             # quickjs-ng prints its version with the test output; any other qjs (Bellard's) only counts as usable
             return '@@QJS@@' in data and _verAtLeast(_version(r'quickjs-ng/([0-9]+\.[0-9]+(?:\.[0-9]+)?)', data), self.qjsVersion)
@@ -526,7 +544,7 @@ class IPTVSetupImpl:
             {'name': 'curl-impersonate', 'file': 'curl-impersonate', 'option': opt.curlimpersonatepath, 'install': '/usr/bin/curl-impersonate',
              'paths': [opt.curlimpersonatepath.value, '/usr/bin/curl-impersonate', '/usr/local/bin/curl-impersonate'],
              'detect': lambda p: '"%s" --version 2>&1' % p,
-             'valid': lambda code, data: _curlMinVer(code, data, self.curlImpersonateVersion),
+             'valid': _curlImpMinVer,
              'usable': _curl},
             {'name': 'exteplayer3', 'option': opt.exteplayer3path,
              'paths': ['/usr/bin/exteplayer3', GetBinDir('exteplayer3')],

@@ -9,11 +9,13 @@ case "$PLAT" in
     *) echo "no test image for $PLAT"; exit 1 ;;
 esac
 
-docker run --rm --platform "$DOCKER_PLATFORM" -v "$OUT:/out:ro" debian:bullseye-slim sh -euc '
+docker run --rm --platform "$DOCKER_PLATFORM" -e "CURLIMP_VERSION=$CURLIMP_VERSION" -v "$OUT:/out:ro" debian:bullseye-slim sh -euc '
     ldd --version | head -n 1
     /out/curl-impersonate --version | tee /tmp/v
     grep -q IMPERSONATE /tmp/v
     grep -q BoringSSL /tmp/v
+    # build-curlimp.sh wrote the version in place of "local"
+    grep -qF "curl-impersonate/$CURLIMP_VERSION" /tmp/v
     # the profile the plugin tries first (libs/curlimpersonate.py PROFILES)
     /out/curl-impersonate --impersonate chrome150 -k -sS -o /dev/null -w "%{http_code} %{http_version}\n" https://www.example.com/ | tee /tmp/r
     grep -qE "^200 2" /tmp/r
