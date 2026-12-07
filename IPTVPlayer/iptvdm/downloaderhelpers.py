@@ -622,7 +622,8 @@ def decodeSubtitle(data, lang=''):
 
 def subtitleSidecarFiles(basePath):
     # the subtitle files saved next to the download basePath (without extension), as _writeSubtitleFiles names
-    # them: name.srt, name.2.srt, name.de.srt, name.de.2.srt - not "name.2023.srt" or "name.HD.srt" of another video
+    # them: name.srt, name.2.srt, name.de.srt, name.de.2.srt - not "name.2023.srt" or "name.HD.srt" of another video.
+    # Native paths (fsPath): a unicode path with an umlaut makes fileExists() of VTi's Python 2 fail
     found = []
     try:
         folder, name = os.path.split(ensureText(basePath))
@@ -630,7 +631,7 @@ def subtitleSidecarFiles(basePath):
         for entry in os.listdir(fsPath(folder or '.')):
             entry = ensureText(entry)
             if pattern.match(entry):
-                found.append(os.path.join(folder, entry))
+                found.append(fsPath(os.path.join(folder, entry)))
     except Exception:
         printExc()
     return sorted(found)

@@ -162,7 +162,9 @@ def curlImpersonateRelease(versionLine, opkgLine="", knowsChrome154=None):
         found = re.search(r"(?:^|\s)%s/(\d+(?:\.\d+)*)" % re.escape(name), line)
         return _verTuple(found.group(1)) if found else ()
 
-    curl = _verTuple((re.search(r"^curl (\d+(?:\.\d+)+)", line) or re.search(r"libcurl/(\d+(?:\.\d+)+)", line) or [None, ""])[1])
+    # .group(1), not [1]: a match object is subscriptable only since Python 3.6 (VTi: 2.7)
+    found = re.search(r"^curl (\d+(?:\.\d+)+)", line) or re.search(r"libcurl/(\d+(?:\.\d+)+)", line)
+    curl = _verTuple(found.group(1) if found else "")
     if not curl or curl < (8, 23, 0):
         return ""
     newestName, newestLibs = _CURLIMP_NEWEST
