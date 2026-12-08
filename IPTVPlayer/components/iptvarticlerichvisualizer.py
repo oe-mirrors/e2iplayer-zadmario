@@ -272,8 +272,16 @@ class IPTVArticleRichVisualizer(Screen):
         if 0 == len(self.artItem.images):
             return
         self.cover['src'] = self.artItem.images[0].get('url', '')
+        if self.cover['src'].startswith('file:///'):
+            # LocalMedia's poster next to a download ("file:///hdd/movie/Film.jpg"): a picture on the box
+            self.cover['src'] = self.cover['src'][7:]
         if self.cover['src'].startswith('data:image/'):
             self.loadInlineCover()
+            return
+        if self.cover['src'].startswith('/'):
+            # a picture already on the box: decoded as it is, nothing to download
+            if os.path.isfile(self.cover['src']) and -1 == self["cover"].decodePreparedCover(self.cover['src'], self.decodePictureEnd, ' '):
+                printDBG("IPTVArticleRichVisualizer local cover can not be decoded [%s]" % self.cover['src'])
             return
         if not self.cover['src'].startswith('http'):
             return

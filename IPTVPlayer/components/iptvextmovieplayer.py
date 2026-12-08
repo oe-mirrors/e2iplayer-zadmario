@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-# Last Modified: 2026-07-26 Updated to ignore non-subtitle sidecar text files during automatic subtitle detection
+# Last Modified: 2026-12-08 subtitle menu: a file next to the played film shows without the film title ("[fr] fr.srt").
+# 2026-07-26 Updated to ignore non-subtitle sidecar text files during automatic subtitle detection
 # and to safely handle PLAYBACK_STOP when the exteplayer3 control socket is already gone. - Kamikaze24
 #
 #  IPTVExtMoviePlayer
@@ -1111,7 +1112,10 @@ class IPTVExtMoviePlayer(Screen):
         rows = [(trackIdx, None) for trackIdx in range(len(tracksTab)) if trackIdx not in sidecarTracks] + sidecars
         for trackIdx, path in rows:
             if trackIdx > -1:
-                name = self._subtitleRowLabel(tracksTab[trackIdx]['lang'], tracksTab[trackIdx]['title'])
+                title = tracksTab[trackIdx]['title']
+                if path:
+                    title = self._subtitleFileTitle(path)
+                name = self._subtitleRowLabel(tracksTab[trackIdx]['lang'], title)
                 item = IPTVChoiceBoxItem(name, "", {'track_idx': trackIdx})
                 if (trackIdx + 1) == currIdx:
                     item.type = IPTVChoiceBoxItem.TYPE_ON
@@ -1119,7 +1123,7 @@ class IPTVExtMoviePlayer(Screen):
                     item.type = IPTVChoiceBoxItem.TYPE_OFF
             else:
                 # not loaded yet: listed with the language of its name, chosen like a loaded file
-                item = IPTVChoiceBoxItem(self._subtitleRowLabel(self._subtitleFileLang(path), os_path.basename(path)), "", {'other': 'sidecar', 'path': path})
+                item = IPTVChoiceBoxItem(self._subtitleRowLabel(self._subtitleFileLang(path), self._subtitleFileTitle(path)), "", {'other': 'sidecar', 'path': path})
                 item.type = IPTVChoiceBoxItem.TYPE_OFF
             options.append(item)
         if len(embeddedTracksTab) and 'eplayer' == self.player and ExtePlayer3Cap('forcedonly'):
@@ -1383,6 +1387,21 @@ class IPTVExtMoviePlayer(Screen):
             except Exception:
                 pass  # a remembered file that is gone
         return -1
+
+    def _subtitleFileTitle(self, filePath):
+        # the menu name of a subtitle file next to the played "Film.mkv": "fr.srt" / "fr.2.srt" / "2.srt" - with the
+        # film title in front, a long name hid the language at the end of the row. "Film.srt" (nothing more to tell
+        # apart) keeps its name
+        fileName = os_path.basename(filePath)
+        try:
+            name = self._localVideoBase()
+            if name and filePath.startswith(name + '.'):
+                rest = filePath[len(name) + 1:]
+                if '.' in rest and '/' not in rest:
+                    return rest
+        except Exception:
+            printExc()
+        return fileName
 
     @staticmethod
     def _subtitleRowLabel(lang, title):
