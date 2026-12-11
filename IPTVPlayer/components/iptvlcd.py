@@ -293,6 +293,149 @@ def lcdCoverFitMode():
     return mode if mode in ('auto', 'crop', 'fit') else 'auto'
 
 
+# The title's 16:9 picture on the player's LCD instead of the portrait poster of the list (settings "Use 16:9
+# pictures" + the cover on the LCD): the player asks lcdImage169File() in a worker thread at its start.
+LCD_IMAGE169_DIR = 'e2i_lcd169'
+LCD_IMAGE169_KEEP = 6
+LCD_IMAGE169_WIDTH = 800
+
+
+def lcdImage169Wanted():
+    return bool(lcdSetting('meta_images_169', False) and lcdSetting('lcd_cover', False))
+
+
+def _isImdbId(value):
+    value = ensure_str(value or '')
+    return value.startswith('tt') and value[2:].isdigit()
+
+
+def _metaYear(meta):
+    year = ensure_str(((meta or {}).get('info') or {}).get('year', '') or '')[:4]
+    return int(year) if year.isdigit() else 0
+
+
+def lcdMatchedTitle(cItem):
+    # blocking: (media type, IMDb id, title, year) of the row's title, None when that is not sure enough - then no
+    # picture rather than one of a namesake: the host's own IMDb id (meta_imdb), the lookup that answered on the row's
+    # INFO, else the row's title AND year (meta_type / meta_title / meta_year) - the title found must be within a year.
+    # The IMDb id may be '' then (the metadata services of this fork do not always give it): title + year
+    from Plugins.Extensions.IPTVPlayer.libs.moviemeta import getInfoQuery, getMeta, LATIN_ONLY, isLatinTitle
+    if _isImdbId(cItem.get('meta_imdb', '')):
+        return cItem.get('meta_type', ''), ensure_str(cItem['meta_imdb']), '', ''
+    query = getInfoQuery(cItem)
+    if query:
+        if _isImdbId(query.get('imdb', '')):
+            return query.get('type', ''), ensure_str(query['imdb']), '', ''
+        mediaType, title, year = query.get('type', ''), query.get('title', ''), ensure_str(query.get('year', '') or '')
+        skip, maxYearDiff = tuple(query.get('skip') or ()), query.get('maxYearDiff')
+    else:
+        mediaType, title, year = cItem.get('meta_type', ''), cItem.get('meta_title', ''), ensure_str(cItem.get('meta_year', '') or '')[:4]
+        skip = LATIN_ONLY if title and not isLatinTitle(title) else ()
+        maxYearDiff = None
+    if mediaType not in ('movie', 'tv') or not title or not year.isdigit():
+        return None
+    meta = getMeta(mediaType, title, year, skip, maxYearDiff)
+    found = _metaYear(meta)
+    if not found or abs(found - int(year)) > 1:
+        printDBG("LCD 16:9 picture: no sure match for %r %r (found year %r)" % (title, year, found))
+        return None
+    imdbId = ensure_str((meta or {}).get('imdb_id', '') or '')
+    return mediaType, (imdbId if _isImdbId(imdbId) else ''), ensure_str(title), str(found)
+
+
+def lcdImage169Url(cItem):
+    # blocking (network): the url of the row's 16:9 picture, '' for none - the host's own backdrop, else the picture of
+    # the metadata services for the title's IMDb id or title + year (never a search by the title alone)
+    if not isinstance(cItem, dict):
+        return ''
+    url = ensure_str(cItem.get('backdrop', '') or '')
+    if url.startswith('http'):
+        return url
+    try:
+        matched = lcdMatchedTitle(cItem)
+        if not matched:
+            return ''
+        mediaType, imdbId, title, year = matched
+        from Plugins.Extensions.IPTVPlayer.libs.moviemeta import getImage169
+        # the title's backdrop, not the still of an episode
+        return ensure_str(getImage169(mediaType, title, year, '', '', imdbId, 1280) or '')
+    except Exception:
+        printExc()
+        return ''
+
+
+def _lcdImage169Prune(folder):
+    try:
+        files = [os_path.join(folder, name) for name in os_listdir(folder) if name.endswith('.jpg') or name.endswith('.png')]
+        files.sort(key=os_path.getmtime, reverse=True)
+        for path in files[LCD_IMAGE169_KEEP:]:
+            os_remove(path)
+    except Exception:
+        printExc()
+
+
+def lcdImage169File(cItem):
+    # blocking (worker thread): the row's 16:9 picture as a local file for the LCD, '' when there is none. A JPEG of at
+    # most LCD_IMAGE169_WIDTH pixels (a WebP / PNG of the services converted); without PIL (VTi) a JPEG / PNG as it is
+    url = lcdImage169Url(cItem)
+    if not url:
+        return ''
+    folder = GetTmpDir(LCD_IMAGE169_DIR)
+    if not os_path.isdir(folder):
+        mkdirs(folder)
+    name = md5(url.encode('utf-8') if isinstance(url, type(u'')) else url).hexdigest()[:16]
+    target = os_path.join(folder, name + '.jpg')
+    for path in (target, os_path.join(folder, name + '.png')):
+        if os_path.isfile(path) and os_path.getsize(path) > 0:
+            return path
+    raw = target + '.src'
+    try:
+        from Plugins.Extensions.IPTVPlayer.libs.pCommon import common
+        cm = common()
+        params = {'header': {'User-Agent': cm.HOST, 'Accept': 'image/jpeg,image/png,image/*;q=0.8,*/*;q=0.5'}}
+        ret = cm.saveWebFile(raw, url, addParams=params)
+        if not ret.get('sts') or not os_path.isfile(raw) or 0 == os_path.getsize(raw):
+            printDBG("LCD 16:9 picture: download failed %s" % url)
+            return ''
+        try:
+            from PIL import Image
+        except Exception:
+            Image = None
+        if Image is None:
+            with open(raw, 'rb') as f:
+                magic = f.read(8)
+            if magic.startswith(b'\xff\xd8'):
+                path = target
+            elif magic.startswith(b'\x89PNG'):
+                path = os_path.join(folder, name + '.png')
+            else:
+                printDBG("LCD 16:9 picture: no PIL for this format %s" % url)
+                return ''
+            os_rename(raw, path)
+        else:
+            img = Image.open(raw)
+            img = img.convert('RGB')
+            if img.size[0] > LCD_IMAGE169_WIDTH:
+                resample = getattr(Image, 'BILINEAR', 2)
+                img = img.resize((LCD_IMAGE169_WIDTH, max(1, int(round(img.size[1] * LCD_IMAGE169_WIDTH / float(img.size[0]))))), resample)
+            img.save(target + '.part', 'JPEG', quality=85)
+            os_rename(target + '.part', target)
+            path = target
+        printDBG("LCD 16:9 picture: prepared %s" % path)
+        _lcdImage169Prune(folder)
+        return path
+    except Exception:
+        printExc()
+        return ''
+    finally:
+        for path in (raw, target + '.part'):
+            try:
+                if os_path.isfile(path):
+                    os_remove(path)
+            except Exception:
+                pass
+
+
 def lcdPrepareCover(path, width, height, mode=None):
     # The picture for the cover field of width x height pixels, as a copy in the temporary folder, or the original path.
     # mode (setting lcd_cover_fit, read in the main thread when this runs in a worker, see lcdDecodeCover):

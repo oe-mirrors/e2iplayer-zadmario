@@ -932,10 +932,10 @@ class IPTVPlayerInfoView(_SystemInfo, Screen):
         self.labelW = _s(230, scale)
 
         if miniTv:
-            skinTab = ['<screen position="%s" size="%d,%d" title="E2iPlayer">' % (miniTv['position'], width, height),
+            skinTab = ['<screen position="%s" size="%d,%d" title="E2iPlayer" backgroundColor="#34111112" flags="wfNoBorder">' % (miniTv['position'], width, height),
                        miniTv['xml']]
         else:
-            skinTab = ['<screen position="center,center" size="%d,%d" title="E2iPlayer">' % (width, height)]
+            skinTab = ['<screen position="center,center" size="%d,%d" title="E2iPlayer" backgroundColor="#34111112">' % (width, height)]
         for slotIdx, color in enumerate(self.COLOR_KEYS):
             skinTab.append(colorKeySkin(color, slotIdx, keysY, scale))
         skinTab.append('<widget name="about" position="%d,%d" size="%d,%d" font="Regular;%d" halign="center" transparent="1" backgroundColor="#00000000" />' % (x, y, w, h, self.fontSize))

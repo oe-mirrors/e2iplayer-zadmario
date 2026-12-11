@@ -58,7 +58,7 @@ class IPTVDMWidget(Screen):
     if sz_h < 500:
         sz_h += 4
     skin = """
-        <screen name="IPTVDMWidget" position="center,center" title="%s" size="%d,%d">
+        <screen name="IPTVDMWidget" position="center,center" title="%s" size="%d,%d" backgroundColor="#34111112">
          <ePixmap position="5,9"   zPosition="4" size="30,30" pixmap="%s" transparent="1" alphatest="on" />
          <ePixmap position="180,9" zPosition="4" size="30,30" pixmap="%s" transparent="1" alphatest="on" />
          <ePixmap position="385,9" zPosition="4" size="30,30" pixmap="%s" transparent="1" alphatest="on" />
@@ -85,7 +85,7 @@ class IPTVDMWidget(Screen):
         px = minitv.px
         right, height = layout['contentRight'], layout['height']
         return """
-        <screen name="IPTVDMWidget" position="%s" title="%s" size="%d,%d">
+        <screen name="IPTVDMWidget" position="%s" title="%s" size="%d,%d" backgroundColor="#34111112" flags="wfNoBorder">
          %s
          <ePixmap position="5,9"   zPosition="4" size="30,30" pixmap="%s" transparent="1" alphatest="on" />
          <ePixmap position="180,9" zPosition="4" size="30,30" pixmap="%s" transparent="1" alphatest="on" />

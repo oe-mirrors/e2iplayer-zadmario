@@ -60,17 +60,19 @@ class LinkListEditorScreen(Screen):
         # (components/minitv.py)
         if layout:
             position, width, height, right, tvXML = layout['position'], layout['width'], layout['height'], layout['contentRight'], layout['xml']
+            flags = ' flags="%s"' % layout['flags']
         else:
             position, width, height, right, tvXML = 'center,center', 1120, 650, 1115, ''
+            flags = ''
         return """
-    <screen name="LinkListEditorScreen" position="%s" size="%d,%d" title="Edit User Links">
+    <screen name="LinkListEditorScreen" position="%s" size="%d,%d" title="Edit User Links" backgroundColor="#34111112"%s>
          %s
          %s
         <widget name="status" position="5,47" size="%d,23" font="Regular;20" halign="left" valign="center" transparent="1" backgroundColor="#00000000" />
         <widget name="list" position="5,80" size="%d,%d" itemHeight="36" scrollbarMode="showOnDemand" enableWrapAround="1" transparent="1" />
         <widget name="hint" position="5,%d" size="%d,25" font="Regular;20" halign="left" valign="center" foregroundColor="#00b0b0b0" transparent="1" />
     </screen>
-    """ % (position, width, height,
+    """ % (position, width, height, flags,
            minitv.colorKeysRow(), tvXML,
            right - 5,
            right - 5, height - 80 - 40,

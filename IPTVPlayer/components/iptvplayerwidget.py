@@ -66,7 +66,8 @@ from Plugins.Extensions.IPTVPlayer.iptvdm.iptvbuffui import E2iPlayerBufferingWi
 from Plugins.Extensions.IPTVPlayer.iptvdm.iptvdmapi import IPTVDMApi, DMItem
 from Plugins.Extensions.IPTVPlayer.iptvupdate.updatemainwindow import IPTVUpdateWindow, UpdateMainAppImpl
 
-from Plugins.Extensions.IPTVPlayer.components.iptvplayerinit import TranslateTXT as _, IPTVPlayerNeedInit, GetIPTVPlayerLastHostError, GetIPTVNotify, GetIPTVSleep
+from Plugins.Extensions.IPTVPlayer.components.iptvplayerinit import TranslateTXT as _, IPTVPlayerNeedInit, GetIPTVPlayerLastHostError, GetIPTVNotify, GetIPTVSleep, \
+    SetIPTVPlayerActiveHostGetter
 
 from Plugins.Extensions.IPTVPlayer.setup.iptvsetupwidget import IPTVSetupMainWidget
 from Plugins.Extensions.IPTVPlayer.setup.iptvsetupimpl import SETUP_VERSION
@@ -359,6 +360,8 @@ class E2iPlayerWidget(Screen):
             self.iconMenager.setUpdateCallBack(self.checkIconCallBack)
         self.showHostsErrorMessage = True
 
+        # the captcha windows (MyE2i) name the host their request comes from
+        SetIPTVPlayerActiveHostGetter(self._getRowsHostName)
         self.onClose.append(self.__onClose)
         #self.onLayoutFinish.append(self.onStart)
         self.onShow.append(self.onStart)
@@ -531,6 +534,7 @@ class E2iPlayerWidget(Screen):
             printExc()
 
     def __onClose(self):
+        SetIPTVPlayerActiveHostGetter(None)
         if self.trailer is not None:
             self.trailer.close()
             self.trailer = None
@@ -1813,7 +1817,12 @@ class E2iPlayerWidget(Screen):
             return bool(rawItem.get('meta_type') or rawItem.get('meta_title') or rawItem.get('icon'))
         return True
 
-    def startTrailer(self):
+    def _getRowsHostName(self):
+        # the host the rows of the current list belong to: another one than the open host in a result of hostgroupsearch
+        getName = getattr(self.host, 'getGuestHostName', None)
+        return (getName() if callable(getName) else '') or self.hostName
+
+    def startTrailer(self, download=False):
         item = self.getSelItem()
         if not self.canShowTrailer(item):
             return
@@ -1821,7 +1830,73 @@ class E2iPlayerWidget(Screen):
             from Plugins.Extensions.IPTVPlayer.components.iptvtrailer import IPTVTrailer
             self.trailer = IPTVTrailer(self)
         self.stopAutoPlaySequencer()
-        self.trailer.start(item.name, self._rawRow(item), self._trailerCoverPath(item))
+        downloadInfo = None
+        if download:
+            # MENU -> "Trailer (Download)": "<title of the row> - Trailer" next to the film a download of the row
+            # gets, with the row's picture as its own .jpg (not the film's: the names differ)
+            iconUrl = ensure_str(item.iconimage or '')
+            if not iconUrl.startswith('http'):
+                iconUrl = ''
+            try:
+                if iconUrl and iconUrl == self.host.getDefaulIcon({}):
+                    iconUrl = ''
+            except Exception:
+                pass
+            downloadInfo = {'file': self._cleanFileTitle('%s - %s' % (ensure_str(item.name), _("Trailer"))), 'poster': iconUrl}
+        self.trailer.start(item.name, self._rawRow(item), self._trailerCoverPath(item), downloadInfo)
+
+    def _cleanFileTitle(self, title):
+        # the title of a list row as (part of) a file name, the same characters as a download of the row
+        for char in '/:*?"<>|':
+            title = title.replace(char, '-')
+        return title
+
+    def downloadTrailer(self, urls, hit, download):
+        # the trailer to the download manager like a download of a row (iptvtrailer: MENU -> "Trailer (Download)").
+        # urls: the resolver's links, best first - the first the download manager can load (YouTube's merge:// too)
+        if gDownloadManager is None:
+            self.session.open(MessageBox, _("File can not be downloaded. Download manager is not available."), type=MessageBox.TYPE_ERROR, timeout=10)
+            return
+        url = None
+        for candidate in urls:
+            candidate = urlparser.decorateUrl(candidate)
+            if IsUrlDownloadable(candidate):
+                url = candidate
+                break
+        if url is None:
+            self.session.open(MessageBox, _("File can not be downloaded. Protocol [%s] is unsupported") % urlparser.decorateUrl(urls[0]).meta.get('iptv_proto', ''), type=MessageBox.TYPE_INFO, timeout=10)
+            return
+        downloadingPath = config.plugins.iptvplayer.NaszaSciezka.value
+        if not os_path.exists(downloadingPath):
+            iptvtools_mkdirs(downloadingPath)
+        if not os_path.isdir(downloadingPath):
+            self.session.open(MessageBox, '\n'.join([_("Directory \"%s\" does not exists.") % downloadingPath,
+                                                    _("Please set valid %s in the %s configuration.") % (_("downloads location"), 'E2iPlayer')]), type=MessageBox.TYPE_INFO, timeout=10)
+            return
+        try:
+            # sidecar .jpg / .txt (setting): the film's picture of the row, else the trailer's own; the text of the
+            # trailer (YouTube's description)
+            from Plugins.Extensions.IPTVPlayer.libs import urlmetahelper
+            from Plugins.Extensions.IPTVPlayer.components.iptvconfigmenu import IsSidecarEnabled
+            sidecar = urlmetahelper.sidecarFromUrlMeta(url)
+            sidecar = urlmetahelper.mergeSidecar(sidecar, enabled=IsSidecarEnabled(),
+                                                 img=download.get('poster') or sidecar.get('img') or hit.get('icon', ''))
+            url = urlmetahelper.setUrlSidecar(url, sidecar)
+            # the file is named after the film: without the YouTube channel the merge download would put in front
+            meta = urlmetahelper.getUrlMeta(url)
+            if meta.pop('e2i_channel_name', None):
+                url = urlmetahelper.setUrlMeta(url, meta)
+        except Exception:
+            printExc()
+        title = download.get('file') or self._cleanFileTitle(ensure_str(hit.get('title', '') or _("Trailer")))
+        fullFilePath = downloadingPath + '/' + title + self.getFileExt(url, CDisplayListItem.TYPE_VIDEO)
+        printDBG("E2iPlayerWidget.downloadTrailer [%s] -> [%s]" % (hit.get('video_id', ''), fullFilePath))
+        if not gDownloadManager.addToDQueue(DMItem(url, fullFilePath)):
+            self.session.open(MessageBox, _("File [%s] is already in the downloading queue.") % title, type=MessageBox.TYPE_INFO, timeout=10)
+        elif config.plugins.iptvplayer.IPTVDMShowAfterAdd.value:
+            self.runIPTVDM()
+        else:
+            self.session.open(MessageBox, _("File [%s] was added to downloading queue.") % title, type=MessageBox.TYPE_INFO, timeout=10)
 
     def _trailerCoverPath(self, item):
         # the local file of the row's cover for the trailer's player (colour LCD); '' when it is not loaded, failed
@@ -2587,6 +2662,21 @@ class E2iPlayerWidget(Screen):
         meta.pop('iptv_buffering', None)
         return strwithmeta(str(url), meta)
 
+    def _mergeToHlsMasterWithoutFFmpeg(self, url):
+        # an HLS variant + separate audio rendition (merge://) is buffered through ffmpeg unless exteplayer3 >= 188
+        # plays it itself; without /usr/bin/ffmpeg (VTi, images without the package) the buffering stops with
+        # "Utility ffmpeg can not be found" - the HLS master goes to the player instead, its demuxer picks the audio
+        master = url.meta.get('iptv_hls_master', '')
+        if not url.startswith('merge://') or not master or not self.checkBuffering(url):
+            return url
+        if url.meta.get('iptv_buffering', '') in ('required', 'remux') or IsExecutable('/usr/bin/ffmpeg'):
+            return url
+        printDBG("playVideo: merge:// needs ffmpeg buffering, no ffmpeg - HLS master [%s] played instead" % master)
+        meta = dict((key, value) for key, value in url.meta.items() if key not in (
+            'audio_url', 'video_url', 'ff_out_container', 'iptv_audio_lang', 'iptv_audio_label', 'iptv_extra_audios', 'iptv_hls_master'))
+        meta['iptv_proto'] = 'm3u8'
+        return strwithmeta(master, meta)
+
     def isUrlBlocked(self, url, type):
         protocol = url.meta.get('iptv_proto', '')
         if ".wmv" == self.getFileExt(url, type) and config.plugins.iptvplayer.ZablokujWMV.value:
@@ -2670,6 +2760,7 @@ class E2iPlayerWidget(Screen):
 
             if not recorderMode:
                 url = self._dropBufferingFixedByPlayer(url)
+                url = self._mergeToHlsMasterWithoutFFmpeg(url)
                 if url.meta.get('iptv_drm_keys') and self._directPlayerValue() != 'exteplayer':
                     # ClearKey (CENC): only exteplayer3 decrypts with the keys - another player would stop without a word
                     self.stopAutoPlaySequencer()
@@ -2754,6 +2845,15 @@ class E2iPlayerWidget(Screen):
                     iconUrl = self.currItem.iconimage
                     if iconUrl and self.iconMenager and not self.iconMenager.isIconFailed(iconUrl):
                         gstAdditionalParams['cover_path'] = self.iconMenager.getIconPathFromAAueue(iconUrl)
+                except Exception:
+                    printExc()
+                # the row for the title's 16:9 picture on the LCD (settings "Use 16:9 pictures" + cover on the LCD):
+                # a copy, the player's worker thread looks it up
+                try:
+                    if self.currItem.type == CDisplayListItem.TYPE_VIDEO:
+                        rawItem = self._rawRow(self.currItem)
+                        if isinstance(rawItem, dict) and not (rawItem.get('live') or rawItem.get('is_live')):
+                            gstAdditionalParams['lcd_image169_item'] = dict(rawItem)
                 except Exception:
                     printExc()
                 # MENU -> "Description" in the player when the link has no description of its own
@@ -3394,6 +3494,8 @@ class E2iPlayerWidget(Screen):
                 try:
                     if self.canShowTrailer():
                         options.append(IPTVChoiceBoxItem(_("Trailer"), "", {'e2i_menu_action': 'TRAILER'}))
+                        if gDownloadManager is not None:
+                            options.append(IPTVChoiceBoxItem('%s (%s)' % (_("Trailer"), _("Download")), "", {'e2i_menu_action': 'TRAILER_DOWNLOAD'}))
                 except Exception:
                     printExc()
             if len(options):
@@ -3412,6 +3514,9 @@ class E2iPlayerWidget(Screen):
                 return
             elif menuAction == 'TRAILER':
                 self.startTrailer()
+                return
+            elif menuAction == 'TRAILER_DOWNLOAD':
+                self.startTrailer(download=True)
                 return
             elif menuAction == 'REMOVE_FAV_HOST':
                 self.session.openWithCallback(boundFunction(self.removeFavouriteOfHostItem, ret.privateData), MessageBox, _('Definitely remove from favourites?'), type=MessageBox.TYPE_YESNO, timeout=10)

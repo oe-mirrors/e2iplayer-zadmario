@@ -30,7 +30,8 @@ from Plugins.Extensions.IPTVPlayer.components.iptvsubsimpledownloader import IPT
 from Plugins.Extensions.IPTVPlayer.components.iptvchoicebox import IPTVChoiceBoxWidget, IPTVChoiceBoxItem
 from Plugins.Extensions.IPTVPlayer.components.iptvdirbrowser import IPTVFileSelectorWidget
 from Plugins.Extensions.IPTVPlayer.components.configextmovieplayer import ConfigExtMoviePlayerBase, ConfigExtMoviePlayer
-from Plugins.Extensions.IPTVPlayer.components.iptvlcd import IPTVExtMoviePlayerColorSummary, IPTVExtMoviePlayerSummary, addLcdSources, isLargeLcd, lcdTimeHM
+from Plugins.Extensions.IPTVPlayer.components.iptvlcd import IPTVExtMoviePlayerColorSummary, IPTVExtMoviePlayerSummary, addLcdSources, isLargeLcd, lcdTimeHM, \
+    lcdImage169Wanted, lcdImage169File
 from Plugins.Extensions.IPTVPlayer.libs.pCommon import CParsingHelper
 ###################################################
 from Plugins.Extensions.IPTVPlayer.libs.urlparser import urlparser
@@ -552,6 +553,20 @@ class IPTVExtMoviePlayer(Screen):
         # GUI
         self.updateInfoTimer = eTimer()
         self.updateInfoTimer_conn = eConnectCallback(self.updateInfoTimer.timeout, self.updateInfo)
+
+        # the title's 16:9 picture for the LCD (settings "Use 16:9 pictures" + cover on the LCD): made in a worker
+        # thread from the row (lcd_image169_item), then shown instead of the portrait poster of the list
+        self.lcdImage169 = {'job': None, 'result': None}
+        self.lcdImage169Timer = eTimer()
+        self.lcdImage169Timer_conn = eConnectCallback(self.lcdImage169Timer.timeout, self._lcdImage169Poll)
+        lcdImage169Item = additionalParams.get('lcd_image169_item')
+        if isinstance(lcdImage169Item, dict) and lcdImage169Wanted():
+            try:
+                from Plugins.Extensions.IPTVPlayer.components.asynccall import AsyncMethod
+                self.lcdImage169['job'] = AsyncMethod(lcdImage169File, self._lcdImage169Made)(lcdImage169Item)
+                self.lcdImage169Timer.start(200)
+            except Exception:
+                printExc()
 
         # playback info bar gui elements
         self['logoIcon'] = Cover3()
@@ -2560,9 +2575,37 @@ class IPTVExtMoviePlayer(Screen):
             else:
                 self.extPlayerCmddDispatcher.setProgressiveDownload(0)
 
+    def _lcdImage169Made(self, path):
+        # worker thread: only hand the file over
+        self.lcdImage169['result'] = path or ''
+
+    def _lcdImage169Poll(self):
+        path = self.lcdImage169['result']
+        if path is None:
+            job = self.lcdImage169['job']
+            if job is None or not job.getExceptStack():
+                return
+            path = ''  # the worker died (already in the log)
+        self.lcdImage169Timer.stop()
+        self.lcdImage169['job'] = None
+        if not path or self.isClosing:
+            return
+        printDBG("IPTVExtMoviePlayer LCD 16:9 picture [%s]" % path)
+        self.lcdCoverFile = path
+        self.playback['CoverFile'] = path
+        for summary in list(self.summaries or []):
+            setCover = getattr(summary, 'setLcdCover', None)
+            if setCover is not None:
+                try:
+                    setCover(path)
+                except Exception:
+                    printExc()
+
     def __onClose(self):
         printDBG(">>>>>>>>>>>>>>>>>>>>>> __onClose")
         self.isClosing = True
+        self.lcdImage169Timer.stop()
+        self.lcdImage169Timer_conn = None
         self.playback['Active'] = False
         if None != self.workconsole:
             self.workconsole.kill()
@@ -2855,7 +2898,11 @@ class IPTVExtMoviePlayer(Screen):
 
             audioUri = ''
             videoUri = self.fileSRC
-            multiAudioUri = localmpd.localMultiAudioUrl(tmpUri.meta) if self.fileSRC.startswith('merge://') else None
+            # only our exteplayer3 builds (EPLAYER3_EXTENDED, 188+) open the local MPD; another one (OpenPLi's) ended at
+            # once without a word - it keeps -x with the link's own audio language
+            multiAudioUri = None
+            if self.fileSRC.startswith('merge://') and ExtePlayer3Version() >= 188:
+                multiAudioUri = localmpd.localMultiAudioUrl(tmpUri.meta)
             if multiAudioUri:
                 # a video with several audio languages (YouTube): a local DASH manifest of the video and every
                 # language, the languages are switched in the audio menu (-x takes only one separate audio file)
