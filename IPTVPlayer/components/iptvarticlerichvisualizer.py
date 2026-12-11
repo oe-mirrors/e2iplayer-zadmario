@@ -53,7 +53,7 @@ class IPTVArticleRichVisualizer(Screen):
         coverX = layout['frameX'] + (frameW - coverW) // 2
         spinX, spinY = coverX + (coverW - 64) // 2, coverY + (coverH - 16) // 2
         skin = """
-                    <screen name="IPTVArticleRichVisualizerWidget" position="%s" size="%d,%d" title="Info...">
+                    <screen name="IPTVArticleRichVisualizerWidget" position="%s" size="%d,%d" title="Info..." backgroundColor="#34111112" flags="wfNoBorder">
                         %s
                         <widget name="title" position="%d,%d"  zPosition="1" size="%d,%d"  font="Regular;%d" halign="center" valign="center"   transparent="1" backgroundColor="transparent" foregroundColor="#000E83F5" shadowColor="black" shadowOffset="-1,-1" />
                         <widget name="cover"     zPosition="1" position="%d,%d"  size="%d,%d" alphatest="blend" borderWidth="2" borderColor="white" backgroundColor="black" />
@@ -101,7 +101,7 @@ class IPTVArticleRichVisualizer(Screen):
         if miniTvLayout:
             return self.__prepareMiniTvSkin(miniTvLayout)
         skin = """
-                    <screen name="IPTVArticleRichVisualizerWidget" position="center,center" size="1050,625" title="Info...">
+                    <screen name="IPTVArticleRichVisualizerWidget" position="center,center" size="1050,625" title="Info..." backgroundColor="#34111112">
                         <widget name="title" position="5,10"  zPosition="1" size="1040,70"  font="Regular;30" halign="center" valign="center"   transparent="1" backgroundColor="transparent" foregroundColor="#000E83F5" shadowColor="black" shadowOffset="-1,-1" />
                         <widget name="cover"     zPosition="1" position="10,110"  size="236,357" alphatest="blend" borderWidth="2" borderColor="white" backgroundColor="black" />
                         <widget name="spinner"   zPosition="3" position="98,232"  size="16,16"   transparent="1"  alphatest="blend" />

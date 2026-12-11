@@ -72,7 +72,7 @@ class ConfigBaseWidget(Screen, ConfigListScreen):
     else:
         listAttrs = ''
     skin = """
-        <screen position="center,center" size="%d,%d" title="" >
+        <screen position="center,center" size="%d,%d" title="" backgroundColor="#34111112">
             <widget name="config"    position="10,50" size="%d,%s" %s zPosition="1" transparent="1" scrollbarMode="showOnDemand" enableWrapAround="1" />
             <widget name="key_red"   position="10,10" zPosition="2" size="%d,35" valign="center" halign="left"   font="Regular;%d" transparent="1" foregroundColor="red" />
             <widget name="key_ok"    position="10,10" zPosition="2" size="%d,35" valign="center" halign="center" font="Regular;%d" transparent="1" foregroundColor="white" />
@@ -101,7 +101,7 @@ class ConfigBaseWidget(Screen, ConfigListScreen):
         left, right = px(10), layout['contentRight']
         listY = px(50)
         return """
-        <screen position="%s" size="%d,%d" title="" >
+        <screen position="%s" size="%d,%d" title="" backgroundColor="#34111112" flags="wfNoBorder">
             <widget name="config"    position="%d,%d" size="%d,%d" %s zPosition="1" transparent="1" scrollbarMode="showOnDemand" enableWrapAround="1" />
             <widget name="key_red"   position="%d,%d" zPosition="2" size="%d,%d" valign="center" halign="left"   font="Regular;%d" transparent="1" foregroundColor="red" />
             <widget name="key_ok"    position="%d,%d" zPosition="2" size="%d,%d" valign="center" halign="center" font="Regular;%d" transparent="1" foregroundColor="white" />

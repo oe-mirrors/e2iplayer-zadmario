@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 #
 # MiniTV (config.plugins.iptvplayer.minitv_menus): settings, host selection, INFO, favourites,
-# download manager, search history and E2iPlayer info open as one big window in the zadmario style
-# (image window frame and title bar) and show the running TV picture in a TV frame top right inside
-# it, like the MiniTV skins' main list. All numbers here are real screen pixels of the current
+# download manager, search history and E2iPlayer info fill the screen (dark, without the skin's
+# window frame, as in python3) and show the running TV picture in a TV frame top right inside it,
+# like the MiniTV skins' main list. All numbers here are real screen pixels of the current
 # desktop (HD 1280, FHD 1920, WQHD 2560).
 #
 from enigma import getDesktop
@@ -94,9 +94,10 @@ def colorKeysRow(prefix='key_'):
 
 
 def maxWindowSize():
-    # zad's big windows (favourites, download manager): desktop - 190 x 195
+    # the MiniTV windows fill the screen (as in python3): a centred window let the skin's own window background show
+    # around and under it (Atile HD on VTi: translucent grey over the running TV picture)
     desktop = getDesktop(0).size()
-    return desktop.width() - 190, desktop.height() - 195
+    return desktop.width(), desktop.height()
 
 
 def sideWidth(withClock=True):
@@ -104,17 +105,15 @@ def sideWidth(withClock=True):
     return px(15) + size(withClock)[0] + px(10)
 
 
-def layout(withClock=True, top=None, width=None, height=None):
-    # a window in the zadmario style - the image skin's window frame and title bar stay - with the
-    # TV frame top right inside it; size of zad's big windows unless width/height are given (the host
-    # selection fits its window to its grid). Dict with the window size, the TV frame's place, the
-    # right edge the window's own lists/texts keep to ('contentRight') and the frame XML ('xml');
-    # None with MiniTV off. top: y of the TV frame in the window (under a row of colour keys).
+def layout(withClock=True, top=None):
+    # a full-screen window without the skin's frame (flags, dark backgroundColor in the window's screen) with the TV
+    # frame top right inside it. Dict with the window size, the TV frame's place, the right edge the window's own
+    # lists/texts keep to ('contentRight'), the screen flags and the frame XML ('xml'); None with MiniTV off.
+    # top: y of the TV frame in the window (under a row of colour keys).
     if not enabled():
         return None
-    maxW, maxH = maxWindowSize()
-    width, height = width or maxW, height or maxH
+    width, height = maxWindowSize()
     frameW = size(withClock)[0]
     frameX, frameY = width - frameW - px(10), px(10) if top is None else top
-    return {'position': 'center,center', 'width': width, 'height': height, 'frameX': frameX, 'frameY': frameY,
-            'contentRight': frameX - px(15), 'xml': build(frameX, frameY, withClock)}
+    return {'position': '0,0', 'width': width, 'height': height, 'frameX': frameX, 'frameY': frameY,
+            'contentRight': frameX - px(15), 'flags': 'wfNoBorder', 'xml': build(frameX, frameY, withClock)}

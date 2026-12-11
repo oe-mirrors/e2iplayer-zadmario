@@ -155,18 +155,20 @@ class SearchHistoryEditor(Screen):
             tvXML = layout['xml']
             # the status line "Entries | Sort | Status | Jump target" has to fit left of the TV picture
             statusFont = 20 if right >= 900 else 16
+            flags = ' flags="%s"' % layout['flags']
         else:
             position, width, height, right, tvXML, statusFont = 'center,center', 1200, 700, 1195, '', 20
+            flags = ''
         listAttrs = 'font="Regular;32" itemHeight="44"' if hasattr(eListbox, 'setFont') else ''  # DreamOS: eListbox has no setFont
         return """
-    <screen name="SearchHistoryEditor" position="%s" size="%d,%d" title="Search History">
+    <screen name="SearchHistoryEditor" position="%s" size="%d,%d" title="Search History" backgroundColor="#34111112"%s>
          %s
          %s
         <widget name="status" position="5,47" size="%d,23" font="Regular;%d" halign="left" valign="center" transparent="1" backgroundColor="#00000000" />
         <widget name="list" position="5,80" size="%d,%d" %s scrollbarMode="showOnDemand" enableWrapAround="1" transparent="1" />
         <widget name="key_menu" position="5,%d" size="%d,25" font="Regular;20" halign="left" valign="center" foregroundColor="#00b0b0b0" transparent="1" />
     </screen>
-    """ % (position, width, height,
+    """ % (position, width, height, flags,
            minitv.colorKeysRow(), tvXML,
            right - 5, statusFont,
            right - 5, height - 80 - 40, listAttrs,

@@ -61,23 +61,18 @@ class PlayerSelectorWidget(Screen):
         desktop = getDesktop(0).size()
         numOfCol = max(1, min(numOfCol, int((desktop.width() - 60 - 2 * offsetCoverX + disWidth) / (iconSize + disWidth))))
         numOfRow = max(1, min(numOfRow, int((desktop.height() - 120 - offsetCoverY - offsetCoverX + disHeight) / (iconSize + disHeight))))
-        # MiniTV: the zad window (image window frame and title bar) sized to the grid as without
-        # MiniTV, plus the TV frame column on the right; at most the size of zad's big windows -
-        # columns and rows cut down so it fits (more pages instead)
+        # MiniTV: a full-screen window (components/minitv.py), the grid left of the TV frame column on
+        # the right - columns and rows cut down so it fits (more pages instead), the grid centred in
+        # its area
         miniTv = minitv.layout()
         if miniTv:
-            maxW, maxH = minitv.maxWindowSize()
-            sideW = minitv.sideWidth()
             stepX, stepY = iconSize + disWidth, iconSize + disHeight
-            maxCols = max(1, int((maxW - sideW - 2 * offsetCoverX + disWidth) / stepX))
-            maxRows = max(1, int((maxH - offsetCoverY - offsetCoverX + disHeight) / stepY))
+            areaW = miniTv['contentRight']
+            maxCols = max(1, int((areaW - 2 * offsetCoverX + disWidth) / stepX))
+            maxRows = max(1, int((miniTv['height'] - offsetCoverY - offsetCoverX + disHeight) / stepY))
             numOfCol, numOfRow = min(numOfCol, maxCols), min(numOfRow, maxRows)
             gridW = offsetCoverX + stepX * numOfCol + offsetCoverX - disWidth
-            gridH = offsetCoverY + stepY * numOfRow + offsetCoverX - disHeight
-            # a narrow grid (few hosts) still gets room for the window title; the grid is centred then
-            areaW = max(gridW, minitv.px(330))
-            offsetCoverX += (areaW - gridW) // 2
-            miniTv = minitv.layout(width=areaW + sideW, height=max(gridH, minitv.px(10) + minitv.size()[1] + minitv.px(20)))
+            offsetCoverX += max(0, (areaW - gridW) // 2)
         offsetMarkerX = int(offsetCoverX - (markerWidth - iconSize) / 2)
         offsetMarkerY = int(offsetCoverY - (markerHeight - iconSize) / 2)
         tmpX = iconSize + disWidth
@@ -106,7 +101,7 @@ class PlayerSelectorWidget(Screen):
             self.pageItemStartX = int((miniTv['contentRight'] - self.numOfPages * self.pageItemSize) / 2)
             self.pageItemStartY = 40
             skin = """
-            <screen name="PlayerSelectorWidget" position="%s" title="E2iPlayer %s" size="%d,%d" backgroundColor="#40000000">
+            <screen name="PlayerSelectorWidget" position="%s" title="E2iPlayer %s" size="%d,%d" backgroundColor="#34111112" flags="wfNoBorder">
             %s
             <widget name="statustext" position="0,0" zPosition="1" size="%d,50" font="Regular;%d" halign="center" valign="center" transparent="1"/>
             <widget name="marker" zPosition="2" position="%d,%d" size="%d,%d" transparent="1" alphatest="blend" />
@@ -125,7 +120,7 @@ class PlayerSelectorWidget(Screen):
             self.pageItemStartX = int((offsetCoverX + tmpX * numOfCol + offsetCoverX - disWidth - self.numOfPages * self.pageItemSize) / 2)
             self.pageItemStartY = 40
             skin = """
-            <screen name="PlayerSelectorWidget" position="center,center" title="E2iPlayer %s" size="%d,%d" backgroundColor="#40000000">
+            <screen name="PlayerSelectorWidget" position="center,center" title="E2iPlayer %s" size="%d,%d" backgroundColor="#34111112">
             <widget name="statustext" position="0,0" zPosition="1" size="%d,50" font="Regular;%d" halign="center" valign="center" transparent="1"/>
             <widget name="marker" zPosition="2" position="%d,%d" size="%d,%d" transparent="1" alphatest="blend" />
             <widget name="page_marker" zPosition="3" position="%d,%d" size="%d,%d" transparent="1" alphatest="blend" />
