@@ -70,7 +70,7 @@ from binascii import hexlify
 # Query/form fields and headers that carry a credential (captcha services: 2captcha "key", 9kw "apikey",
 # DeathByCaptcha "password"; the "Api-Key" / "Authorization: Bearer ..." headers of APIs such as
 # opensubtitles.com). Their values never go into the debug log - users post it.
-_SECRET_FIELDS = ('key', 'apikey', 'api_key', 'api-key', 'password', 'passwd', 'authorization', 'client_id', 'client_secret',
+_SECRET_FIELDS = ('key', 'apikey', 'api_key', 'api-key', 'password', 'passwd', 'authorization', 'client_id', 'client_secret', 'pwd', 'pass', 'login_password', '_password',
                   # Stalker / MAG portals (hoststalker.py): the box identity in the query and the "mac=" cookie
                   'mac', 'sn', 'device_id', 'device_id2', 'signature', 'metrics')
 _SECRET_FIELD_RE = re.compile(r'(?<![A-Za-z0-9_])(%s)=[^&;\s\'"]+' % '|'.join(_SECRET_FIELDS), re.IGNORECASE)
@@ -103,10 +103,45 @@ def maskSecrets(value):
 _impersonateDomains = set()
 _impersonateMissingLogged = [False]
 
+# hosts whose Cloudflare blocks the TLS fingerprint of libcurl (pycurl) with a 403 but lets Python's own
+# ssl/urllib through (babestube.com, deviants.com, eroticmv.com ...: seen with libcurl 7.42 GnuTLS and
+# libcurl 8.9 OpenSSL 3.3) - after the first such answer getPage() uses urllib for them for the rest of the session
+_urllibDomains = set()
+
 # add 101026: domains with a second browser check behind Cloudflare (HostAdmin.online WAF: kinoger) - MyE2i's
 # CF mode only brings cf_clearance back, their check needs every cookie of the site. Found by getPageCFProtection
 # (Cloudflare solved, then the WAF page); their next challenge starts the cookie mode straight away
 _cookieGateDomains = set()
+
+# add 131226: sites that moved to another domain, found by getPageCFProtection - the MyE2i browser followed the
+# old domain's redirect and its release (cf_clearance) belongs to the new one (FaselHD fasel-hd.co -> faselhd.cc:
+# the host kept asking the old domain, 403 after every solve). Old host -> (scheme, new host) for this session;
+# every later getPage() / saveWebFile() / getPageCFProtection() to the old host goes to the new one
+_movedHosts = {}
+
+
+def _movedUrl(url, browserUrl):
+    """url on the host the browser ended on (browserUrl), '' when it stayed on url's host"""
+    try:
+        own, landed = urlparse(url), urlparse(browserUrl or '')
+    except Exception:
+        return ''
+    if landed.scheme not in ('http', 'https') or not landed.netloc or not own.netloc:
+        return ''
+    if _impersonateDomain(url) == _impersonateDomain(browserUrl):
+        return ''
+    return urlunparse(own._replace(scheme=landed.scheme, netloc=landed.netloc))
+
+
+def _applyMovedHost(url):
+    try:
+        moved = _movedHosts.get(urlparse(url).netloc.lower())
+    except Exception:
+        return url
+    if not moved:
+        return url
+    newUrl = urlunparse(urlparse(url)._replace(scheme=moved[0], netloc=moved[1]))
+    return strwithmeta(newUrl, url.meta) if isinstance(url, strwithmeta) else newUrl
 
 
 def _impersonateDomain(url):
@@ -1219,6 +1254,8 @@ class common:
                 SetThreadKillable(True)
 
                 self.fillHeaderItems(metadata, responseHeaders, collectAllHeaders=params.get('collect_all_headers'))
+                if metadata['status_code'] == 403 and 'cloudflare' in responseHeaders.get('server', '').lower():
+                    metadata['cloudflare_403'] = True
 
                 if params['return_data']:
                     out_data = ensure_str(CurrBuffer.getvalue())
@@ -1630,6 +1667,9 @@ class common:
     def getPage(self, url, addParams={}, post_data=None):
         ''' wraps getURLRequestData '''
 
+        if _movedHosts:
+            url = _applyMovedHost(url)  # a site found on its new domain this session (getPageCFProtection)
+
         # impersonate: Chrome's TLS/HTTP2 fingerprint through curl-impersonate (True from the host, or a
         # registered domain, see _impersonateDomains; False keeps the normal path). Without the binary or
         # with multipart data the normal path below is used.
@@ -1640,7 +1680,24 @@ class common:
 
         # if curl should be used and can be used
         if addParams.get('return_data', True) and not addParams.get('CFProtection', False) and self.usePyCurl():
-            return self.getPageWithPyCurl(url, addParams, post_data)
+            domain = urlparse(url).netloc.lower()
+            # over urllib without "DNT": these sites answer urllib with all of getDefaultHeader's headers
+            # (User-Agent, Accept, Accept-Encoding, Referer and DNT) with 403 again, without any one of them with the page
+            urllibParams = dict(addParams, CFProtection=True)
+            if addParams.get('header'):
+                urllibParams['header'] = dict((k, v) for k, v in addParams['header'].items() if k.lower() != 'dnt')
+            if domain not in _urllibDomains:
+                sts, data = self.getPageWithPyCurl(url, addParams, post_data)
+                if sts or not self.meta.get('cloudflare_403') or addParams.get('multipart_post_data', False):
+                    return sts, data
+                # Cloudflare refused libcurl's TLS fingerprint: one more try over urllib
+                printDBG('pCommon - getPage() -> Cloudflare 403 for pycurl, retry over urllib [%s]' % domain)
+                ret = self.getPage(url, urllibParams, post_data)
+                if ret[0]:
+                    _urllibDomains.add(domain)
+                    return ret
+                return sts, data
+            addParams = urllibParams
 
         try:
             addParams['url'] = url
@@ -1721,6 +1778,11 @@ class common:
     def getPageCFProtection(self, baseUrl, params=None, post_data=None):
         if params is None:
             params = {}  # a fresh dict per call: a shared default would keep header/cookies of an earlier site
+        movedUrl = _applyMovedHost(baseUrl)
+        if movedUrl != baseUrl:
+            printDBG('PROTECTION: %s moved to %s this session - asking there' % (urlparse(baseUrl).netloc, urlparse(movedUrl).netloc))
+            baseUrl = movedUrl
+        movedFrom = ''
         cf_user = params.get('header', {}).get('User-Agent', '')
         # the User-Agent that solved an earlier browser check for this cookie jar (see botprotection.py)
         from Plugins.Extensions.IPTVPlayer.libs.botprotection import remembered_user_agent, remember_user_agent
@@ -1766,6 +1828,12 @@ class common:
                     printDBG('PROTECTION: %s' % found.describe())
                     if found.kind == KIND_BLOCK:
                         printDBG('PROTECTION: hard block - a browser check would not help, MyE2i not started')
+                        # the reason for the host's empty list (else only "nothing found" - the forum asks why)
+                        from Plugins.Extensions.IPTVPlayer.components.iptvplayerinit import SetIPTVPlayerLastHostError
+                        if 'server down' in found.name:
+                            SetIPTVPlayerLastHostError(_("The site's server does not answer right now (%s) - please try again later.") % found.evidence)
+                        else:
+                            SetIPTVPlayerLastHostError(_("The site blocks this receiver's network or country (%s) - a browser check does not help here, a VPN may.") % found.name)
                         blockMeta = dict(failMeta)
                         blockMeta['cf_user'] = cf_user
                         if addedTimeout:
@@ -1826,6 +1894,16 @@ class common:
                 sts, data = self.getPage(baseUrl, params, post_data)
                 if sts and self._gatePageOnSuccess(data, baseUrl):
                     sts = False
+                landedUrl = '' if sts else _movedUrl(baseUrl, r.get('url', '') if isinstance(r, dict) else '')
+                if landedUrl:
+                    # the old domain redirected the browser to the site's new one, the release belongs there
+                    printDBG('PROTECTION: the browser ended on %s - asking there' % urlparse(landedUrl).netloc)
+                    movedFrom, baseUrl = movedFrom or baseUrl, landedUrl
+                    if params['header'].get('Referer') == movedFrom:
+                        params['header']['Referer'] = baseUrl
+                    sts, data = self.getPage(baseUrl, params, post_data)
+                    if sts and self._gatePageOnSuccess(data, baseUrl):
+                        sts = False
                 if not sts:
                     printDBG('>>>>>>>>>>>>>>>> not sts returned data >>>>>>>>>>>>>>')
                     printDBG(data)
@@ -1833,6 +1911,10 @@ class common:
             if token == '' or solveMode != 'CF':
                 break  # no answer from the browser, or the cookie mode already brought every cookie back
 
+        if sts and movedFrom:
+            moved = urlparse(baseUrl)
+            _movedHosts[urlparse(movedFrom).netloc.lower()] = (moved.scheme, moved.netloc)
+            printDBG('PROTECTION: %s moved to %s - its next pages go there (the host should take the new domain)' % (urlparse(movedFrom).netloc, moved.netloc))
         data = strwithmeta(data, {'cf_user': cf_user})
         if addedTimeout:
             params.pop('timeout', None)
@@ -1927,6 +2009,8 @@ class common:
 
     def saveWebFile(self, file_path, url, addParams={}, post_data=None):
         addParams = dict(addParams)
+        if _movedHosts:
+            url = _applyMovedHost(url)  # covers of a site found on its new domain this session
 
         outParams, postData = self.getParamsFromUrlWithMeta(url)
         addParams.update(outParams)
