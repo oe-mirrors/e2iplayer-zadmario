@@ -35,6 +35,8 @@ for name in sorted(os.listdir('.')):
     ver = version.get(name, '')
     if name.startswith('_subparser.so_py'):
         ver = 'e2iplayer-deps %s, Python %s' % (src['DEPS_REV'][:7], name[len('_subparser.so_py'):])
+    if name.startswith('pycurl.so_py'):
+        ver = '%s (curl %s, OpenSSL %s), Python %s' % (src['PYCURL_VERSION'], src['CURL_VERSION'], src['OPENSSL_VERSION'], name[len('pycurl.so_py'):])
     files[name] = {'version': ver, 'size': len(data),
                    'sha256': hashlib.sha256(data).hexdigest()}
 json.dump({'platform': plat, 'commit': commit, 'date': time.strftime('%Y-%m-%d'),

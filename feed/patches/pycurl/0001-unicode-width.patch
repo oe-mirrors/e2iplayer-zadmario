@@ -1,0 +1,18 @@
+pycurl.h: independent of the unicode width of the image's Python 2
+
+--- a/src/pycurl.h
++++ b/src/pycurl.h
+@@ -3,6 +3,13 @@
+ #endif
+ #define PY_SSIZE_T_CLEAN
+ #include <Python.h>
++/* Python 2 has this function as PyUnicodeUCS2_* or PyUnicodeUCS4_*, depending on how it
++   was built: call the method instead, the module then loads into both */
++#if PY_MAJOR_VERSION < 3
++# undef PyUnicode_AsEncodedString
++# define PyUnicode_AsEncodedString(obj, encoding, errors) \
++    PyObject_CallMethod((obj), (char *)"encode", (char *)"ss", (encoding), (errors))
++#endif
+ #include <pythread.h>
+ #include <stddef.h>
+ #include <stdlib.h>

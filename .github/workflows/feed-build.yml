@@ -77,7 +77,7 @@ jobs:
   native:
     name: ${{ matrix.part }} ${{ matrix.plat }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -138,6 +138,14 @@ jobs:
             image: debian:bullseye-slim      # glibc 2.31, headers of the pinned CPython
             pkgs: gcc libc6-dev binutils make git ca-certificates curl xz-utils
             test: python:3.15-slim
+          - plat: armv7
+            docker: linux/arm/v7
+            part: pycurl-py2.7
+            step: build-pycurl
+            py: '2.7'
+            image: debian/eol:stretch-slim    # glibc 2.24, the module must stay below 2.21 (VTi 15)
+            pkgs: gcc libc6-dev binutils make perl patch curl ca-certificates xz-utils python2.7-dev
+            test: ''
           - plat: armv7
             docker: linux/arm/v7
             part: gst-ifdsrc

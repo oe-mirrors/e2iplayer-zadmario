@@ -51,6 +51,11 @@ CPYTHON_SHA256_3_14=700b6544c39dab58dcde2d9358e77a3408995aa1bf9fa6eb51105432fe4e
 CPYTHON_URL_3_15=https://www.python.org/ftp/python/3.15.3/Python-3.15.3.tar.xz
 CPYTHON_SHA256_3_15=56662f9aa410e0477977b21dcda5f81884e5e0083c915e7259d2f4ccde4fb1a8
 
+# pycurl for Python 2.7: 7.43.0.4 is the last release that supports it
+PYCURL_VERSION=7.43.0.4
+PYCURL_URL=https://files.pythonhosted.org/packages/0f/52/2c6951c4cd8a4e9288f2561eb9da1dc15b5d0f4e610a7e2acf39bc703281/pycurl-7.43.0.4.tar.gz
+PYCURL_SHA256=bdc308ff2a16ede41921cb0d88f51bd6cb5208c6478be9db579789e2e4db2528
+
 # duktape: meta-oe duktape_2.7.0.bb + oe-alliance duktape_2%.bbappend
 DUKTAPE_VERSION=2.7.0
 DUKTAPE_URL=https://duktape.org/duktape-2.7.0.tar.xz

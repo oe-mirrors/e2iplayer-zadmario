@@ -12,7 +12,7 @@ S="$WORK/sources-$NAME"
 rm -rf "$S"
 mkdir -p "$S" "$DEST"
 
-for v in ZLIB OPENSSL CURL DUKTAPE WGET UCHARDET; do
+for v in ZLIB OPENSSL CURL PYCURL DUKTAPE WGET UCHARDET; do
     eval "url=\${${v}_URL}; sha=\${${v}_SHA256}"
     download "$url" "$sha"
     cp "$WORK/dl/$(basename "$url")" "$S/"
