@@ -44,10 +44,13 @@ mkdir -p "$WORK/dl" "$WORK/src" "$OUT"
 
 log() { printf '\n=== %s\n' "$*"; }
 
-# download <url> <sha256>: into $WORK/dl (cached between runs), checked
+# download <url> <sha256>: into $WORK/dl (cached between runs), checked; ftp.gnu.org
+# is unreachable at times, then from the mirror of kernel.org
 download() {
     _f="$WORK/dl/$(basename "$1")"
-    [ -f "$_f" ] || curl -fsSL --retry 3 -o "$_f" "$1"
+    for _u in "$1" $(echo "$1" | sed -n 's#^https://ftp.gnu.org/gnu/#https://mirrors.kernel.org/gnu/#p'); do
+        [ -f "$_f" ] || curl -fsSL --connect-timeout 30 --retry 3 -o "$_f" "$_u" || rm -f "$_f"
+    done
     echo "$2  $_f" | sha256sum -c -
 }
 
