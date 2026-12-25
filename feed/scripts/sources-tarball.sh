@@ -19,7 +19,7 @@ for v in ZLIB OPENSSL CURL PYCURL DUKTAPE WGET UCHARDET; do
 done
 # curl-impersonate is shipped as the upstream release binary: its source is the
 # lexiforest/curl-impersonate tag named in sources.lock (MIT / BSD-style licenses)
-for v in DEPS QUICKJS RTMPDUMP BINCOMP; do
+for v in DEPS QUICKJS RTMPDUMP IFDSRC; do
     eval "git=\${${v}_GIT}; rev=\${${v}_REV}; mirror=\${${v}_GIT_MIRROR:-}"
     name=$(basename "$git" .git)
     fetch_git "src-$name" "$git" "$rev" "$mirror"

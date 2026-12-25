@@ -1,15 +1,15 @@
 #!/bin/sh
 # libgstifdsrc.so (GStreamer 1.x source element "ifdsrc", ifd:// - gstplayer
-# buffering) from oe-mirrors/iptvplayer-bin-components, autotools like
+# buffering) from oe-mirrors/gstplayer2, autotools like
 # oe-alliance gst-ifdsrc_git.bb. Runs natively in a container of the target
 # platform with an old GStreamer 1.x and glibc (image in feed-build.yml): a
 # plugin built against an older 1.x loads in every newer 1.x.
 . "$(dirname "$0")/common.sh"
 
-log "gst-ifdsrc $BINCOMP_REV"
-fetch_git bincomp "$BINCOMP_GIT" "$BINCOMP_REV"
+log "gst-ifdsrc $IFDSRC_VERSION"
+fetch_git gstplayer2 "$IFDSRC_GIT" "$IFDSRC_REV"
 (
-    cd "$WORK/src/bincomp/gst-ifdsrc/gst-ifdsrc"
+    cd "$WORK/src/gstplayer2/gst-ifdsrc"
     # what configure checks, with pkg-config's own reason when it fails
     pkg-config --print-errors --modversion gstreamer-1.0 gstreamer-base-1.0 gstreamer-controller-1.0
     autoreconf --force --install
@@ -28,6 +28,7 @@ fetch_git bincomp "$BINCOMP_GIT" "$BINCOMP_REV"
     cat "$WORK/ifdtest/inspect.txt"
     grep -q 'ifd' "$WORK/ifdtest/inspect.txt"
     grep -q 'Supported URI protocols' "$WORK/ifdtest/inspect.txt"
+    grep -q "Version  *$IFDSRC_VERSION" "$WORK/ifdtest/inspect.txt"
     # read a file through an open descriptor, as gstplayer does with the buffer file
     # (ifdsrc may wait for the file to grow at its end: the timeout stops it then)
     printf 'e2iplayer ifdsrc test data\n' > "$WORK/ifdtest/in.txt"

@@ -32,9 +32,10 @@ CURL_SHA256=8dadd7d2536a314f982ad05a651b713f426bf7d02cc2c76cffb9796f2218e6c5
 DEPS_GIT=https://github.com/oe-mirrors/e2iplayer-deps.git
 DEPS_REV=43c9f68519f09f819be0644c649cd21df05e0c2d
 
-# gst-ifdsrc: oe-mirrors/iptvplayer-bin-components master (oe-alliance gst-ifdsrc_git.bb)
-BINCOMP_GIT=https://github.com/oe-mirrors/iptvplayer-bin-components.git
-BINCOMP_REV=469d0078aa12a45bdcccb913d10c0e7f45d57785
+# gst-ifdsrc: oe-mirrors/gstplayer2, tag gst-ifdsrc-v1.1.3 (oe-alliance gst-ifdsrc_git.bb)
+IFDSRC_VERSION=1.1.3
+IFDSRC_GIT=https://github.com/oe-mirrors/gstplayer2.git
+IFDSRC_REV=8d9b0f11191bb8e0c6def17048a593503db89aca
 
 # CPython sources: only their headers (Include/ + the pyconfig.h configure writes)
 # are used, to build _subparser.so for Python 3 against an old glibc

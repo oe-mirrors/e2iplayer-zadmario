@@ -23,7 +23,7 @@ version = {
     'rtmpdump': src['RTMPDUMP_VERSION'], 'uchardet': src['UCHARDET_VERSION'],
     'curl-impersonate': src['CURLIMP_VERSION'],
     'curl': src['CURL_VERSION'],
-    'libgstifdsrc.so': 'iptvplayer-bin-components ' + src['BINCOMP_REV'][:7],
+    'libgstifdsrc.so': src['IFDSRC_VERSION'],
     'e2ipow': 'e2iplayer-deps ' + src['DEPS_REV'][:7],
     'exteplayer3png.so': 'e2iplayer-deps ' + src['DEPS_REV'][:7],
 }
