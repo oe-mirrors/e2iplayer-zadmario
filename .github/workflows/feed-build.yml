@@ -151,7 +151,7 @@ jobs:
             part: gst-ifdsrc
             step: build-ifdsrc
             py: ''
-            image: debian:bullseye-slim      # glibc 2.31, GStreamer 1.18
+            image: debian/eol:buster-slim     # glibc 2.28, GStreamer 1.14 (VTi 15): refused by an older one
             pkgs: >-
               gcc libc6-dev binutils make autoconf automake libtool pkg-config git ca-certificates
               libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-tools

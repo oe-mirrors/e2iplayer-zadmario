@@ -21,7 +21,10 @@ fetch_git gstplayer2 "$IFDSRC_GIT" "$IFDSRC_REV"
     ls -l "$OUT/libgstifdsrc.so"
 
     log "test"
-    objdump -T src/.libs/libgstifdsrc.so | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -n 1
+    glibc=$(objdump -T src/.libs/libgstifdsrc.so | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -n 1)
+    echo "$glibc"
+    # VTi 15 has glibc 2.21
+    [ "$(printf '%s\nGLIBC_2.21\n' "$glibc" | sort -V | tail -n 1)" = GLIBC_2.21 ]
     mkdir -p "$WORK/ifdtest"
     cp src/.libs/libgstifdsrc.so "$WORK/ifdtest/"
     GST_PLUGIN_PATH="$WORK/ifdtest" gst-inspect-1.0 ifdsrc > "$WORK/ifdtest/inspect.txt" 2>&1 || true
