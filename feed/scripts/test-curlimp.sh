@@ -16,7 +16,7 @@ docker run --rm --platform "$DOCKER_PLATFORM" -e "CURLIMP_VERSION=$CURLIMP_VERSI
     grep -q BoringSSL /tmp/v
     # build-curlimp.sh wrote the version in place of "local"
     grep -qF "curl-impersonate/$CURLIMP_VERSION" /tmp/v
-    # the profile the plugin tries first (libs/curlimpersonate.py PROFILES)
-    /out/curl-impersonate --impersonate chrome150 -k -sS -o /dev/null -w "%{http_code} %{http_version}\n" https://www.example.com/ | tee /tmp/r
+    # the newest profile of this release
+    /out/curl-impersonate --impersonate chrome154 -k -sS -o /dev/null -w "%{http_code} %{http_version}\n" https://www.example.com/ | tee /tmp/r
     grep -qE "^200 2" /tmp/r
 '
