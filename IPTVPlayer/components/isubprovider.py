@@ -6,7 +6,7 @@
 ###################################################
 from Plugins.Extensions.IPTVPlayer.components.iptvplayerinit import TranslateTXT as _, SetIPTVPlayerLastHostError
 from Plugins.Extensions.IPTVPlayer.components.asynccall import MainSessionWrapper, iptv_execute
-from Plugins.Extensions.IPTVPlayer.libs.pCommon import common, CParsingHelper
+from Plugins.Extensions.IPTVPlayer.libs.pCommon import common, CParsingHelper, maskSecrets
 from Plugins.Extensions.IPTVPlayer.libs.urlparser import urlparser
 from Plugins.Extensions.IPTVPlayer.tools.iptvtools import CSearchHistoryHelper, GetCookieDir, printDBG, printExc, GetTmpDir, GetSubtitlesDir, \
                                                           MapUcharEncoding, GetPolishSubEncoding, GetUchardetPath, GetDefaultLang, \
@@ -227,7 +227,7 @@ class CBaseSubProviderClass:
             self.addDir(params)
 
     def iptv_execute(self, cmd):
-        printDBG("iptv_execute cmd_exec [%s]" % cmd)
+        printDBG("iptv_execute cmd_exec [%s]" % maskSecrets(cmd))
         ret = iptv_execute(1)(cmd)
         printDBG("iptv_execute cmd_ret sts[%s] code[%s] data[%s]" % (ret.get('sts', ''), ret.get('code', ''), ret.get('data', '')))
         return ret
@@ -668,7 +668,7 @@ class CBaseSubProviderClass:
             return self.unpackZipArchive(tmpFile, tmpDIR)
         elif tmpFile.endswith('.rar'):
             cmd = "unrar e -o+ -y {0} {1} 2>/dev/null".format(shellSingleQuote(tmpFile), shellSingleQuote(tmpDIR))
-            printDBG("cmd[%s]" % cmd)
+            printDBG("cmd[%s]" % maskSecrets(cmd))
             ret = self.iptv_execute(cmd)
             if not ret['sts'] or 0 != ret['code']:
                 message = _('Unrar error code[%s].') % ret['code']

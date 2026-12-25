@@ -53,7 +53,7 @@ class ArticleView(Screen):
         }, -1)
 
         self.title = artItem.title
-        self.textContent = artItem.text
+        self.textContent = artItem.text.replace('[/br]', '\n')
 
         self.onClose.append(self.__onClose)
         self.onShown.append(self.updateTitle)

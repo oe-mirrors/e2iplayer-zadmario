@@ -22,7 +22,8 @@
 from Plugins.Extensions.IPTVPlayer.tools.iptvtools import printDBG, printExc, eConnectCallback
 from Plugins.Extensions.IPTVPlayer.iptvdm.iptvdh import DMHelper, DMItemBase
 from Plugins.Extensions.IPTVPlayer.iptvdm.iptvdownloadercreator import DownloaderCreator
-from Plugins.Extensions.IPTVPlayer.iptvdm.downloaderhelpers import ensureText
+from Plugins.Extensions.IPTVPlayer.iptvdm.downloaderhelpers import ensureText, fsPath, removeDownloadFiles
+from Plugins.Extensions.IPTVPlayer.libs.pCommon import maskSecrets
 from Plugins.Extensions.IPTVPlayer.tools import iptvdownloaded
 from Plugins.Extensions.IPTVPlayer.components.iptvplayerinit import TranslateTXT as _
 ###################################################
@@ -30,6 +31,7 @@ from Plugins.Extensions.IPTVPlayer.components.iptvplayerinit import TranslateTXT
 ###################################################
 # FOREIGN import
 ###################################################
+from Components.config import config
 from Tools.BoundFunction import boundFunction
 from enigma import eTimer
 from time import sleep
@@ -49,6 +51,15 @@ class DMItem(DMItemBase):
         self.originalFileName = fileName
         # key of the host item the download was started from (tools/iptvdownloaded.py), '' if unknown
         self.itemKey = ''
+        # why the download could not be started or failed (shown in the list), '' otherwise
+        self.errorReason = ''
+        # True while the file at fileName is this item's own: only then "Remove" deletes it and "Download again" /
+        # "Continue downloading" write to it. The name alone does not say so - a waiting item has the bare title,
+        # a failed one a name that a later download may have taken
+        self.ownsName = False
+        # the name before a number was added to it
+        self.wantedFileName = ''
+        self.stoppedByUser = False
 
 
 class IPTVDMApi():
@@ -79,6 +90,74 @@ class IPTVDMApi():
         self.finishNotifyCallback = finishNotifyCallback
         return
 
+    def maxDownloadItems(self):
+        # the setting counts at once, not only for a download manager created after the change
+        try:
+            return max(1, int(config.plugins.iptvplayer.IPTVDMMaxDownloadItem.value))
+        except Exception:
+            return self.MAX_DOWNLOAD_ITEM
+
+    ###################################################
+    # which item a file belongs to
+    ###################################################
+    def ownsFile(self, item):
+        # this item's download wrote the file of its name (or left what it takes to continue it)
+        try:
+            return bool(item.ownsName and (os.path.isfile(fsPath(item.fileName)) or DMHelper.hasResumeFiles(item.fileName)))
+        except Exception:
+            printExc()
+            return False
+
+    def _runningNames(self, item):
+        names = set()
+        for other in self.queueUD:
+            if other is item:
+                continue
+            paths = [other.fileName, other.originalFileName]
+            try:
+                paths.append(other.downloader.getFullFileName())
+            except Exception:
+                printDBG("_runningNames: no file name from the downloader of idx[%s]" % other.downloadIdx)
+            names.update(DMHelper.nameKey(ensureText(path)) for path in paths if path)
+        return names
+
+    def _takenNames(self, item):
+        # the names of the other downloads: the running ones (many write only part files until the end) and what
+        # the others may still be continued from / written anew to
+        names = self._runningNames(item)
+        for other in self.queueDQ + self.queueAA:
+            if other is not item and self.ownsFile(other):
+                names.add(DMHelper.nameKey(ensureText(other.fileName)))
+        return names
+
+    def _takeName(self, item):
+        # one file, one owner: the item that writes it now
+        item.ownsName = True
+        fileName = ensureText(item.fileName)
+        for other in self.queueUD + self.queueDQ + self.queueAA:
+            if other is not item and other.ownsName and ensureText(other.fileName) == fileName:
+                other.ownsName = False
+
+    def isFileOfItem(self, fileName):
+        # a file of the download list (being written, or removed there only)
+        fileName = ensureText(fileName)
+        return any(ensureText(item.fileName) == fileName and (item in self.queueUD or self.ownsFile(item))
+                   for item in self.queueUD + self.queueDQ + self.queueAA)
+
+    def _removeItemFiles(self, item):
+        if not self.ownsFile(item):
+            return
+        removeDownloadFiles(item.fileName)
+        # hlsdl's resume sidecar belongs to the file (no-op for the other downloaders)
+        DMHelper.removeHlsdlResumeFiles(item.fileName)
+        item.ownsName = False
+
+    def getItem(self, downloadIdx):
+        for item in self.queueUD + self.queueDQ + self.queueAA:
+            if item.downloadIdx == downloadIdx:
+                return item
+        return None
+
     def __del__(self):
         printDBG("IPTVDMApi.__del__ -------------------")
         if True is self.running:
@@ -100,6 +179,7 @@ class IPTVDMApi():
         listUDIdx = self.findIdxInQueueUD(downloadIdx)
         if -1 < listUDIdx and None is not self.queueUD[listUDIdx].downloader:
             downloader = self.queueUD[listUDIdx].downloader
+            self.queueUD[listUDIdx].stoppedByUser = True
             try:
                 # a live recording of hlsdl: only hlsdl is ended, the file gets the remux of a complete download
                 # and the downloader reports the finish itself afterwards (onFinish -> cmdFinished)
@@ -118,6 +198,7 @@ class IPTVDMApi():
     def stopAllDownloadItem(self):
             while len(self.queueUD) > 0:
                 downloadIdx = self.queueUD[0].downloadIdx
+                self.queueUD[0].stoppedByUser = True
                 self.queueUD[0].downloader.terminate()
                 self.cmdFinished(downloadIdx, -1)
 
@@ -146,19 +227,18 @@ class IPTVDMApi():
             # get processed item from self.queueDQ
             item = self.queueDQ[listUDIdx]
 
-            # generaly the file should not exist but when it
-            # tries == CONTINUE_DOWNLOAD it exist
-            # delete file
-            try:
-                os.remove(item.fileName)
-            except Exception:
-                printDBG("deleteDownloadItem removing file[%s] error" % item.fileName)
-            # hlsdl's resume sidecar belongs to the file (no-op for the other downloaders)
-            DMHelper.removeHlsdlResumeFiles(item.fileName)
+            # a waiting item has a file only when it is to be continued / downloaded again
+            self._removeItemFiles(item)
 
             # remove item from self.queueDQ
             del self.queueDQ[listUDIdx]
             bRet = True
+        else:
+            # an item that ended without a file of its own
+            listAAIdx = self.findIdxInQueueAA(downloadIdx)
+            if -1 < listAAIdx and not self.ownsFile(self.queueAA[listAAIdx]):
+                del self.queueAA[listAAIdx]
+                bRet = True
 
         if bRet:
             self.listChanged()
@@ -171,13 +251,7 @@ class IPTVDMApi():
             # get processed item from self.queueAA
             item = self.queueAA[listUDIdx]
 
-            # delete file
-            try:
-                os.remove(item.fileName)
-            except Exception:
-                printDBG("removeDownloadItem removing file[%s] error" % item.fileName)
-            # hlsdl's resume sidecar belongs to the file (no-op for the other downloaders)
-            DMHelper.removeHlsdlResumeFiles(item.fileName)
+            self._removeItemFiles(item)
 
             # remove item from self.queueAA
             del self.queueAA[listUDIdx]
@@ -201,6 +275,7 @@ class IPTVDMApi():
             item.downloadedSpeed = 0
             item.timeToFinish = -1
 
+            item.errorReason = ''
             item.processed = False
             item.tries = DMHelper.DOWNLOAD_TYPE.CONTINUE
             self.queueDQ.append(item)
@@ -222,6 +297,7 @@ class IPTVDMApi():
             item.downloadedSpeed = 0
             item.timeToFinish = -1
 
+            item.errorReason = ''
             item.processed = False
             item.tries = DMHelper.DOWNLOAD_TYPE.RETRY
             self.queueDQ.append(item)
@@ -266,12 +342,13 @@ class IPTVDMApi():
 
     def addBufferItem(self, downloader, fullFilesPaths=[]):
         if downloader.getStatus() == DMHelper.STS.DOWNLOADING:
-            if len(self.queueUD) >= self.MAX_DOWNLOAD_ITEM:
+            if len(self.queueUD) >= self.maxDownloadItems():
                 return False, _('Max number of parallel downloads has been reached.')
 
         bRet, msg = False, ''
         for newFilePath in fullFilesPaths:
-            newFilePath = DMHelper.makeUnikalFileName(newFilePath, False, False)
+            wantedFilePath = newFilePath
+            newFilePath = DMHelper.makeUnikalFileName(newFilePath, False, False, taken=self._takenNames(None))
             bRet, msg = downloader.moveFullFileName(newFilePath)
             if bRet:
                 msg = newFilePath
@@ -282,6 +359,8 @@ class IPTVDMApi():
             downloader.allowFinalRename = True
             newItem = DMItem(downloader.getUrl(), downloader.getFullFileName())
             newItem.downloaderName = downloader.getName()
+            newItem.wantedFileName = wantedFilePath
+            self._takeName(newItem)
 
             # at now we need to pack it to download item
             self.downloadIdx += 1
@@ -306,14 +385,21 @@ class IPTVDMApi():
             if False is self.running:
                 return
             dListChanged = False
-            if len(self.queueUD) < self.MAX_DOWNLOAD_ITEM and \
+            if len(self.queueUD) < self.maxDownloadItems() and \
                0 < len(self.queueDQ):
                 item = self.queueDQ.pop(0)
                 self.queueUD.append(item)
                 dListChanged = True
 
                 # start downloading
-                self.runCMD(item)
+                try:
+                    self.runCMD(item)
+                except Exception:
+                    printExc()
+                    # a downloader that raised after it reported the end is out of the queue already
+                    if item in self.queueUD:
+                        self.queueUD.remove(item)
+                        self._failedToStart(item)
 
             if 0 < len(self.queueUD):
                 self.downloading = True
@@ -326,13 +412,36 @@ class IPTVDMApi():
             if self.downloading and self.updateProgress:
                 self.updateDownloadItemsStatus()
 
+    def _failedToStart(self, item):
+        # an item that is in no queue any more: it ends as ERROR and the queue goes on
+        item.downloader = None
+        item.callback = None
+        item.status = DMHelper.STS.ERROR
+        proto = (getattr(item.url, 'meta', None) or {}).get('iptv_proto', '')
+        item.errorReason = _("File can not be downloaded. Protocol [%s] is unsupported") % proto
+        item.processed = True
+        self.queueAA.append(item)
+
     def runCMD(self, item):
         printDBG("runCMD for downloadIdx[%d]" % item.downloadIdx)
 
-        if DMHelper.DOWNLOAD_TYPE.INITIAL == item.tries:
-           item.fileName = DMHelper.makeUnikalFileName(item.fileName, False, False, videoSiblings=True)
+        item.stoppedByUser = False
+        keepsFile = DMHelper.DOWNLOAD_TYPE.INITIAL != item.tries and self.ownsFile(item)
+        if not keepsFile:
+            # a new download, also "Download again" of one whose file is gone or never came: a free name
+            if DMHelper.DOWNLOAD_TYPE.INITIAL == item.tries or not item.wantedFileName:
+                item.wantedFileName = item.fileName
+            item.fileName = DMHelper.makeUnikalFileName(item.wantedFileName, False, False, videoSiblings=True, taken=self._takenNames(item))
+        self._takeName(item)
+        try:
+            self._startDownloader(item, keepsFile)
+        except Exception:
+            # nothing was written under the new name
+            item.ownsName = keepsFile
+            raise
 
-        printDBG("Downloading started downloadIdx[%s] File[%s] URL[%s]" % (item.downloadIdx, item.fileName, item.url))
+    def _startDownloader(self, item, keepsFile):
+        printDBG("Downloading started downloadIdx[%s] File[%s] URL[%s]" % (item.downloadIdx, item.fileName, maskSecrets(item.url)))
 
         listUDIdx = self.findIdxInQueueUD(item.downloadIdx)
         self.queueUD[listUDIdx].status = DMHelper.STS.DOWNLOADING
@@ -350,6 +459,10 @@ class IPTVDMApi():
             self.queueUD[listUDIdx].downloader.allowFinalRename = True
             if DMHelper.DOWNLOAD_TYPE.CONTINUE == item.tries:
                 self.queueUD[listUDIdx].downloader.resumeExisting = True
+            elif keepsFile:
+                self.queueUD[listUDIdx].downloader.replaceExisting = True
+            # a downloader that changes the name itself (channel name of a merge) keeps off these
+            self.queueUD[listUDIdx].downloader.runningNames = self._runningNames(item)
             self.queueUD[listUDIdx].downloaderName = self.queueUD[listUDIdx].downloader.getName()
         except Exception:
             printExc()
@@ -399,6 +512,7 @@ class IPTVDMApi():
                 self.queueUD[listUDIdx].fileName = fallback
 
         self.updateDownloadedItemStatus(listUDIdx)
+        self._updateOwner(self.queueUD[listUDIdx])
         try:
             # remember it for the "downloaded" marker at the end of the item's list row
             if self.queueUD[listUDIdx].status == DMHelper.STS.DOWNLOADED and self.queueUD[listUDIdx].itemKey:
@@ -411,7 +525,7 @@ class IPTVDMApi():
         self.queueUD[listUDIdx].callback = None
 
         item = self.queueUD[listUDIdx]
-        printDBG("Downloading finished idx[%s] File[%s] URL[%s]" % (downloadIdx, item.fileName, item.url))
+        printDBG("Downloading finished idx[%s] File[%s] URL[%s]" % (downloadIdx, item.fileName, maskSecrets(item.url)))
 
         item = self.queueUD[listUDIdx]
         # add processed item to self.queueAA
@@ -419,6 +533,19 @@ class IPTVDMApi():
         # remove processed item from self.queueUD
         del self.queueUD[listUDIdx]
         self.listChanged()
+
+    def _updateOwner(self, item):
+        # the download has ended: does the file at its (final) name belong to it?
+        if getattr(item.downloader, 'preCheckOnly', False):
+            # "Download already exists": the file of another download. "Download again" gets a name next to it
+            item.ownsName = False
+            item.wantedFileName = item.fileName
+            return
+        item.ownsName = True
+        if self.ownsFile(item):
+            self._takeName(item)
+        else:
+            item.ownsName = False
 
     def findIdxInQueueDQ(self, downloadIdx):
         # function should be called from locked area
@@ -463,20 +590,23 @@ class IPTVDMApi():
                 printExc()
             return
 
-        status = _('UNKNOWN')
-        # a download without a known size or duration (no Content-Length, a stopped live recording without video
-        # progress) has no percentage at all - there the downloader's own verdict counts
-        finishedWithoutSize = dItem.downloadedProcent < 0 and dItem.downloadedSize > 0 and dItem.downloader.getStatus() == DMHelper.STS.DOWNLOADED
-        if dItem.downloadedProcent > 99 or finishedWithoutSize:
-            self.queueUD[listUDIdx].status = DMHelper.STS.DOWNLOADED
+        # the downloader knows whether its file is complete. The percentage is for the display only: all segments may
+        # be loaded and the last step (putting them together) failed, or a complete file ends at 98 % of the
+        # duration its playlist promised
+        if dItem.downloadedSize > 0 and dItem.downloader.getStatus() == DMHelper.STS.DOWNLOADED:
+            dItem.status = DMHelper.STS.DOWNLOADED
+            if dItem.downloadedProcent >= 0:
+                dItem.downloadedProcent = 100
             status = _('DOWNLOADED')
         else:
-            if dItem.downloadedSize > 0:
-                self.queueUD[listUDIdx].status = DMHelper.STS.INTERRUPTED
-                status = _('INTERRUPTED')
+            dItem.downloadedProcent = min(dItem.downloadedProcent, 99)
+            if dItem.downloadedSize > 0 or dItem.stoppedByUser:
+                dItem.status = DMHelper.STS.INTERRUPTED
+                status = _('ABORTED')
             else:
-                self.queueUD[listUDIdx].status = DMHelper.STS.ERROR
-                status = _('FAILED')
+                dItem.status = DMHelper.STS.ERROR
+                status = _('DOWNLOAD ERROR')
+            dItem.errorReason = '' if dItem.stoppedByUser else self._downloaderError(dItem.downloader)
 
         try:
             fileName = ensureText(self.queueUD[listUDIdx].fileName).split(u'/')[-1]
@@ -495,10 +625,22 @@ class IPTVDMApi():
         # print( dItem.fileName + ": "+ " status: " + dItem.status + dItem.downloadedSize + " " + dItem.downloadedProcent + " " + dItem.downloadedSpeed + " " + dItem.timeToFinish )
     # end updateEndItemStatus
 
+    @staticmethod
+    def _downloaderError(downloader):
+        # what the downloader says about its failure, '' when it knows nothing
+        try:
+            code, desc = downloader.getLastError()
+            if code and (code != -1 or desc):
+                return ensureText(desc).strip() or '%s' % code
+        except Exception:
+            printExc()
+        return ''
+
     def updateItemSTS(self, downloadItem):
         printDBG("updateItemSTS downloadIdx[%d]" % downloadItem.downloadIdx)
         downloadItem.downloader.updateStatistic()
-        downloadItem.downloadedSize = downloadItem.downloader.getLocalFileSize()
+        # -1 = no file (yet)
+        downloadItem.downloadedSize = max(0, downloadItem.downloader.getLocalFileSize())
         downloadItem.fileSize = downloadItem.downloader.getRemoteFileSize()
         downloadItem.downloadedSpeed = downloadItem.downloader.getDownloadSpeed()
 

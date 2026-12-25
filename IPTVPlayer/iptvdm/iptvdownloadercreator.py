@@ -24,6 +24,7 @@ from Plugins.Extensions.IPTVPlayer.iptvdm.mergedownloader import MergeDownloader
 from Plugins.Extensions.IPTVPlayer.iptvdm.ffmpegdownloader import FFMPEGDownloader
 from Plugins.Extensions.IPTVPlayer.iptvdm.impersonatehlsdownloader import ImpersonateHLSDownloader  # add 071026
 from Plugins.Extensions.IPTVPlayer.iptvdm.iptvdh import DMHelper
+from Plugins.Extensions.IPTVPlayer.libs.pCommon import maskSecrets
 from Plugins.Extensions.IPTVPlayer.p2p3.pVer import isPY2
 if not isPY2():
     basestring = str  # the url check in DownloaderCreator() raised a NameError on Python 3
@@ -67,8 +68,7 @@ def IsHlsLikeUrl(url):
 #29.05.26
 ###################################################
 def DownloaderCreator(url, forDownload=False):
-    printDBG("DownloaderCreator url[%r]" % url)
-
+    printDBG("DownloaderCreator url[%r]" % maskSecrets(url))
     downloader = None
     downloaderParams = {}
     orgUrl = url
@@ -132,9 +132,9 @@ def DownloaderCreator(url, forDownload=False):
         printExc()
         useFFmpeg = False
 
-    printDBG("DownloaderCreator url[%s]" % url)
+    printDBG("DownloaderCreator url[%s]" % maskSecrets(url))
     printDBG("DownloaderCreator iptv_proto[%s] iptv_use_ffmpeg[%s] iptv_ffmpeg_case[%s] forDownload[%s]" % (proto, useFFmpeg, ffmpegCase, forDownload))
-    printDBG("DownloaderCreator downloaderParams[%s]" % downloaderParams)
+    printDBG("DownloaderCreator downloaderParams[%s]" % maskSecrets(downloaderParams))
 
     #################################################
     # merge:// with HLS/DASH components (separate

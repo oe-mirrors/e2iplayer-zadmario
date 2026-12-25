@@ -18,7 +18,7 @@
 import time
 from os.path import isfile
 
-from Plugins.Extensions.IPTVPlayer.tools.iptvtools import printDBG, printExc
+from Plugins.Extensions.IPTVPlayer.tools.iptvtools import printDBG, printExc, registerLogSecret
 from Plugins.Extensions.IPTVPlayer.libs.pCommon import common
 from Plugins.Extensions.IPTVPlayer.libs.e2ijson import loads as json_loads
 from Plugins.Extensions.IPTVPlayer.p2p3.UrlLib import urllib_urlencode
@@ -133,6 +133,7 @@ class YouTubeOAuth(object):
     def pollForToken(self, deviceCode, interval, expiresIn, shouldStop=None):
         # blocks until the user approves on another device (or it expires).
         # shouldStop() may be passed to bail out early. Returns True on success.
+        registerLogSecret(deviceCode)  # sent as "code", a name too common for pCommon's _SECRET_FIELDS
         deadline = time.time() + min(int(expiresIn or 1800), 1800)
         wait = max(int(interval or 5), 5)
         while time.time() < deadline:
@@ -145,6 +146,8 @@ class YouTubeOAuth(object):
                 "code": deviceCode,
                 "grant_type": _DEVICE_GRANT,
             })
+            if not res:
+                continue  # no answer (network): asked again until the code runs out
             err = res.get("error", "")
             if err == "authorization_pending":
                 continue
@@ -157,7 +160,7 @@ class YouTubeOAuth(object):
                     YouTubeOAuth._accessToken = (res["access_token"], time.time() + int(res.get("expires_in", 3600)) - 60)
                 return True
             # access_denied / expired_token / anything else -> give up
-            printDBG("YouTubeOAuth.pollForToken stop: %s" % (err or res))
+            printDBG("YouTubeOAuth.pollForToken stop: %s" % (err or sorted(res)))  # the names only, the answer may hold a token
             return False
         return False
 

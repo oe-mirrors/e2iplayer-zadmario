@@ -33,7 +33,7 @@ import sys
 
 # raise it when the setup has to run once more after an update (new tools, new feed files);
 # runMain() starts the setup on its own when the saved value differs
-SETUP_VERSION = '2026.12.07.1'
+SETUP_VERSION = '2026.12.25.1'
 
 # binary feed of this repository (feed/, built and published by GitHub Actions);
 # the hidden option binaryfeedurl overrides it for tests
@@ -46,7 +46,8 @@ PY_PKG = 'python3' if PY3 else 'python'
 
 # image feed packages, installed when the feed offers them and they are not installed yet
 OPKG_PACKAGES = ['enigma2-plugin-extensions-e2iplayer-deps', 'duktape', 'quickjs', 'uchardet', 'rtmpdump', 'wget', 'curl', 'curl-impersonate',
-                 'exteplayer3', 'gstplayer', 'unrar', 'unzip', 'ca-certificates', PY_PKG + '-pycurl']
+                 'exteplayer3', 'gstplayer', 'unrar', 'unzip', 'ca-certificates', 'ffmpeg', PY_PKG + '-pycurl',
+                 'python3-pycryptodome' if PY3 else 'python-pycrypto']
 # tools of OPKG_PACKAGES that may also be there without the package (copied by hand, own ipk, the
 # binary feed): when one of these files exists, opkg is not asked - VTi lists curl-impersonate in its
 # index but has no file for it ("not available from any configured src") and the user's own newer
@@ -56,6 +57,7 @@ OPKG_TOOL_FILES = {'duktape': ['/usr/bin/duk'],
                    'uchardet': ['/usr/bin/uchardet'],
                    'rtmpdump': ['/usr/bin/rtmpdump'],
                    'curl-impersonate': ['/usr/bin/curl-impersonate', '/usr/local/bin/curl-impersonate'],
+                   'ffmpeg': ['/usr/bin/ffmpeg'],
                    'exteplayer3': ['/usr/bin/exteplayer3'],
                    'gstplayer': ['/usr/bin/gstplayer']}
 # Pillow: the first one the feed offers
@@ -69,6 +71,10 @@ ST_SKIPPED = 'skipped'
 ST_NOT_RUNNING = 'not_running'
 ST_DOWNLOAD_FAILED = 'download_failed'
 ST_CHECKSUM = 'checksum'
+
+# exit codes of a tool that cannot be executed (126, 127) or was killed by a signal (128 + SIGILL, SIGABRT,
+# SIGBUS, SIGFPE, SIGSEGV): rtmpdump of VTi 15 prints its version and crashes on every call
+CRASH_CODES = (126, 127, 132, 134, 135, 136, 139)
 
 
 def _fileSha256(filePath):
@@ -109,6 +115,20 @@ def _verTuple(text):
 def _verAtLeast(found, minimum):
     found = _verTuple(found or '')
     return found is not None and found >= _verTuple(minimum)
+
+
+def _ifdsrcVersion(path):
+    # the version string of the GStreamer plugin, '' when it has none
+    try:
+        with open(path, 'rb') as f:
+            return re.search(br'\x00([0-9]+\.[0-9]+\.[0-9]+)\x00', f.read()).group(1).decode('ascii')
+    except Exception:
+        return ''
+
+
+def _gstCoreMinor(path='/usr/lib/libgstreamer-1.0.so.0'):
+    # libgstreamer-1.0.so.0.1402.0 -> 14 (GStreamer 1.14), 0 = unknown
+    return (_version(r'\.so\.0\.([0-9]+)', os_path.realpath(path), int) or 0) // 100
 
 
 def _lastOk(stsTab):
@@ -154,20 +174,20 @@ class IPTVSetupImpl:
         self.wgetVersion = '1.19.2'
         self.uchardetVersion = '0.0.6'
         self.f4mdumpVersion = '0.82'
-        self.hlsdlVersion = '0.41'
+        self.hlsdlVersion = '0.44'
         self.cmdwrapVersion = '2'
         self.dukVersion = 6  # VER_FOR_IPTV of the iptvplayer patch
         self.subparserVersion = '0.9.1'
         self.gstplayerVersion = {'0.10': 20, '1.0': 10021}
         self.exteplayer3Version = 50
         self.curlVersion = '7.60.0'  # plain curl (_curlMinVer)
-        # curl-impersonate 2.3.3 (chrome152) reports its curl as 8.23.0, 2.2.3 as 8.22.0. Its own version
-        # ("curl-impersonate/2.3.3": OE-A builds, our feed) counts first; the release builds since 2.3.0 say
-        # "curl-impersonate/local" and all bring curl 8.23.0: with that curl the libraries of the version line
-        # must be those of 2.3.3 (2.3.2: zlib/1.3.2)
-        self.curlImpersonateRelease = '2.3.3'
+        # curl-impersonate: its own version ("curl-impersonate/2.5.0": OE-A builds, our feed) counts; the release
+        # builds say "curl-impersonate/local" and have the same libraries since 2.3.3, there the target firefox160
+        # (2.4.2 and later) tells the new ones
+        self.curlImpersonateRelease = '2.5.0'
         self.curlImpersonateVersion = '8.23.0'
-        self.curlImpersonateLibs = {'zlib': '1.4', 'zstd': '1.6.0'}
+        self.pycurlVersion = '8.23.0'  # libcurl of the pycurl for Python 2.7
+        self.ifdsrcVersion = '1.1.3'
         self.qjsVersion = '0.18.0'  # quickjs-ng, navigator.userAgent "quickjs-ng/<version>"
 
     def __del__(self):
@@ -464,12 +484,7 @@ class IPTVSetupImpl:
             own = _version(r'curl-impersonate/([0-9]+(?:\.[0-9]+)+)', data)
             if own:
                 return _verAtLeast(own, self.curlImpersonateRelease)
-            if _verTuple(_version(r'(?:^|\n)curl ([0-9]+\.[0-9]+(?:\.[0-9]+)?)', data)) > _verTuple(self.curlImpersonateVersion):
-                return True
-            for lib, minimum in self.curlImpersonateLibs.items():
-                if not _verAtLeast(_version(r'\s' + lib + r'/([0-9]+(?:\.[0-9]+)*)', data), minimum):
-                    return False
-            return True
+            return '@@FIREFOX160@@' in data
 
         def _qjsMinVer(code, data):
             # quickjs-ng prints its version with the test output; any other qjs (Bellard's) only counts as usable
@@ -477,6 +492,11 @@ class IPTVSetupImpl:
 
         subparserPath = resolveFilename(SCOPE_PLUGINS, 'Extensions/IPTVPlayer/libs/iptvsubparser/_subparser.so')
         subparserCmd = GetPyScriptCmd('modver') + ' "%s" iptvsubparser _subparser 2>&1' % resolveFilename(SCOPE_PLUGINS, 'Extensions/IPTVPlayer/libs/')
+
+        # the pycurl of the plugin (libs/e2ipycurl), loaded by path: the file is tested before it is installed
+        pycurlFile = 'pycurl.so_py' + PY_VER
+        pycurlPath = resolveFilename(SCOPE_PLUGINS, 'Extensions/IPTVPlayer/libs/e2ipycurl/pycurl.so')
+        pycurlCmd = '"%s" -c "import imp, sys; print(imp.load_dynamic(\'pycurl\', sys.argv[1]).version)" ' % (Which('python') or Which('python2.7') or 'python')
 
         tools = [
             {'name': 'wget', 'file': 'wget', 'option': opt.wgetpath, 'install': '/usr/bin/fullwget',
@@ -540,12 +560,20 @@ class IPTVSetupImpl:
              'paths': ['/usr/bin/lsdir', GetBinDir('lsdir')],
              'detect': lambda p: '"%s" "/" dl d 2>&1' % p,
              'valid': lambda code, data: '//d//' in data},
-            # the upstream build needs a recent glibc (crashes on VTi 15): the start test keeps it out there
+            # the upstream build crashes on VTi 15 (glibc 2.21), the one of the binary feed runs there
             {'name': 'curl-impersonate', 'file': 'curl-impersonate', 'option': opt.curlimpersonatepath, 'install': '/usr/bin/curl-impersonate',
              'paths': [opt.curlimpersonatepath.value, '/usr/bin/curl-impersonate', '/usr/local/bin/curl-impersonate'],
-             'detect': lambda p: '"%s" --version 2>&1' % p,
+             'detect': lambda p: '"%s" --version 2>&1 && { "%s" --impersonate firefox160 -s -o /dev/null file:///dev/null && echo "@@FIREFOX160@@" || true; }' % (p, p),
              'valid': _curlImpMinVer,
              'usable': _curl},
+            # Python 2.7 only (the file is only in that feed); the setting named in the description is switched on with it
+            {'name': 'pycurl', 'file': pycurlFile, 'install': pycurlPath, 'enable': opt.usepycurl,
+             'paths': [pycurlPath],
+             'detect': lambda p: pycurlCmd + '"%s" 2>&1' % p,
+             'valid': lambda code, data: code == 0 and _verAtLeast(_version(r'libcurl/([0-9]+(?:\.[0-9]+)+)', data), self.pycurlVersion),
+             'usable': lambda code, data: code == 0 and 'libcurl/' in data,
+             'when': lambda: not PY3 and (pycurlFile in self.feedSums or os_path.exists(pycurlPath)),
+             'desc': _("Use the PyCurl for HTTP(S) requests")},
             {'name': 'exteplayer3', 'option': opt.exteplayer3path,
              'paths': ['/usr/bin/exteplayer3', GetBinDir('exteplayer3')],
              'detect': lambda p: '"%s" 2>&1' % p,
@@ -563,11 +591,13 @@ class IPTVSetupImpl:
              'usable': lambda code, data: '"GSTPLAYER_EXTENDED"' in data,
              'when': lambda: gst != '',
              'desc': _('The "%s" utility is used by the %s as external movie player.') % ('gstplayer', 'E2iPlayer')},
-            # gst-ifdsrc (buffering with gstplayer) - only when the image has none
+            # gst-ifdsrc (buffering with gstplayer) - when the image has none or an old one (1.1.1 reads the
+            # buffer file with 400 KB/s). Built against GStreamer 1.14, an older one does not load it
             {'name': 'gst-ifdsrc', 'file': 'libgstifdsrc.so', 'install': '/usr/lib/gstreamer-1.0/libgstifdsrc.so', 'test': False,
              'paths': ['/usr/lib/gstreamer-1.0/libgstifdsrc.so'],
-             'detect': fileExists, 'valid': lambda code, data: '@@FILE@@' in data,
-             'when': lambda: gst == '1.0' and IsExecutable(opt.gstplayerpath.value),
+             'detect': fileExists, 'valid': lambda code, data: '@@FILE@@' in data and _verAtLeast(_ifdsrcVersion('/usr/lib/gstreamer-1.0/libgstifdsrc.so'), self.ifdsrcVersion),
+             'usable': lambda code, data: '@@FILE@@' in data,
+             'when': lambda: gst == '1.0' and IsExecutable(opt.gstplayerpath.value) and (_gstCoreMinor() or 14) >= 14,
              'desc': _('It improves buffering mode with the gstplayer.\n').strip()},
         ]
         for spec in tools:
@@ -592,7 +622,7 @@ class IPTVSetupImpl:
 
         def _validator(code, data):
             self.detectResults.append((code, data))
-            ok = spec['valid'](code, data)
+            ok = code not in CRASH_CODES and spec['valid'](code, data)
             return ok, not ok
         self.runCmds([spec['detect'](path) for path in spec['paths']], _validator, self.toolDetectFinished)
 
@@ -606,7 +636,7 @@ class IPTVSetupImpl:
         if usableCheck:
             for idx in range(len(self.detectResults)):
                 code, data = self.detectResults[idx]
-                if usableCheck(code, data):
+                if code not in CRASH_CODES and usableCheck(code, data):
                     self.currUsable = spec['paths'][idx]
                     break
 
@@ -662,7 +692,7 @@ class IPTVSetupImpl:
 
         def _validator(code, data):
             if test:
-                ok = spec['valid'](code, data)
+                ok = code not in CRASH_CODES and spec['valid'](code, data)
             else:
                 ok = code == 0
             return ok, False
@@ -692,6 +722,11 @@ class IPTVSetupImpl:
         if option is not None and option.value != path:
             option.value = path
             option.save()
+            configfile.save()
+        if status == ST_INSTALLED and not self.currUsable and spec.get('enable') is not None:
+            # only with the first installation: who switches it off later keeps it off
+            spec['enable'].value = True
+            spec['enable'].save()
             configfile.save()
         self.results.append((spec['name'], status, path))
         self.toolIdx += 1
@@ -739,6 +774,8 @@ class IPTVSetupImpl:
         # a Python extension cannot be replaced in the running Enigma2: the old one stays loaded until a restart
         if any(status == ST_INSTALLED and path.endswith('_subparser.so') for name, status, path in self.results):
             lines.append(_("Restart Enigma2 (GUI) to load the new subtitles parser."))
+        if any(status == ST_INSTALLED and path.endswith('pycurl.so') for name, status, path in self.results):
+            lines.append(_("Restart Enigma2 (GUI) to load the new PyCurl."))
         if not lines:
             self.finish()
             return

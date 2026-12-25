@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-LAST_MODIFIED = "13.11.2026"
+LAST_MODIFIED = "25.12.2026"
 # 13.11.2026 - new host
 #   dizipal: Turkish film / series / anime site (WordPress theme "filmvedizi"). Lists /filmler/, /diziler/,
 #   /animeler/, genres, platforms, search (?s=), all paged as /page/<n>/. Series -> ?sezon=<n> -> episodes.
@@ -7,12 +7,15 @@ LAST_MODIFIED = "13.11.2026"
 #   and a dead domain makes the host try the next numbers. Streams: the site's own player iframe
 #   (embed-<id>.html), resolved by urlparser parserDIZIPAL (host_name "dizipal" - the player domain changes).
 import re
+import time
 
 from Components.config import ConfigText, config, getConfigListEntry
 from Plugins.Extensions.IPTVPlayer.components.ihost import CBaseHostClass, CHostBase
 from Plugins.Extensions.IPTVPlayer.components.iptvconfigmenu import IsMediaNamingNormalized, IsSidecarEnabled
 from Plugins.Extensions.IPTVPlayer.components.iptvplayerinit import SetIPTVPlayerLastHostError
 from Plugins.Extensions.IPTVPlayer.components.iptvplayerinit import TranslateTXT as _
+from Plugins.Extensions.IPTVPlayer.libs.botprotection import KIND_CLOUDFLARE
+from Plugins.Extensions.IPTVPlayer.libs.botprotection import detect as detectProtection
 from Plugins.Extensions.IPTVPlayer.libs.moviemeta import getMeta
 from Plugins.Extensions.IPTVPlayer.libs.urlmetahelper import applySidecarToLinks, buildSidecarFromItem, decorateResolvedLinkItems, sidecarFromUrlMeta, sidecarMetaQuery
 from Plugins.Extensions.IPTVPlayer.p2p3.UrlLib import urllib_quote_plus
@@ -31,11 +34,12 @@ def GetConfigList():
 
 
 def gettytul():
-    return "https://dizipal3009.com/"
+    return "https://dizipal3010.com/"
 
 
 # how many following domain numbers are tried when the known one does not answer
 DOMAIN_PROBES = 5
+PROBE_TIMEOUT = 8  # seconds per probed domain
 SITE_MARKER = "filmvedizi"
 EPISODES_PER_PAGE = 100
 
@@ -55,6 +59,7 @@ class Dizipal(GenericFolderWatchedScraperMixin, CBaseHostClass):
         self.userDomain = self.cm.isValidUrl(domain)
         self.MAIN_URL = domain.rstrip("/") + "/" if self.userDomain else gettytul()
         self.domainChecked = False
+        self.domainRetryAt = 0
         self.MENU = [{"category": "dp_menu", "title": _("Movies"), "kind": "film"},
                      {"category": "dp_menu", "title": _("Series"), "kind": "dizi"},
                      {"category": "dp_menu", "title": _("Anime"), "kind": "anime"},
@@ -66,29 +71,42 @@ class Dizipal(GenericFolderWatchedScraperMixin, CBaseHostClass):
     # pages / domain
     ###################################################
     def _checkDomain(self):
-        # once per session: follow the redirect of the known domain, a dead one -> the next numbers
-        if self.domainChecked or self.userDomain:
+        # until a domain answered: follow the redirect of the known domain, a dead one -> the next numbers
+        if self.domainChecked or self.userDomain or time.time() < self.domainRetryAt:
             return
-        self.domainChecked = True
         candidates = [self.MAIN_URL]
         num = self.cm.ph.getSearchGroups(self.MAIN_URL, r"dizipal(\d+)\.")[0]
         if num:
             candidates += [re.sub(r"dizipal\d+\.", "dizipal%d." % (int(num) + i), self.MAIN_URL) for i in range(1, DOMAIN_PROBES + 1)]
         for url in candidates:
-            params = dict(self.defaultParams, with_metadata=True)
+            params = dict(self.defaultParams, with_metadata=True, timeout=PROBE_TIMEOUT)
             try:
                 sts, data = self.cm.getPage(url, params)
             except Exception:
                 printExc()
                 continue
-            if not sts or SITE_MARKER not in data:
+            if not sts:
+                # a Cloudflare check in front of the site: the domain is alive, getPageCFProtection passes it with MyE2i
+                meta = getattr(data, "meta", None) or {}
+                # the page body: urllib / curl-impersonate keep it in body_head, pycurl returns it as data
+                body = meta.get("body_head") or (data if isinstance(data, str) else "")
+                found = detectProtection(meta.get("status_code", 0), meta, body, meta.get("url", url))
+                if found and found.kind == KIND_CLOUDFLARE:
+                    self.MAIN_URL = url
+                    self.domainChecked = True
+                    printDBG("Dizipal domain (behind Cloudflare): %s" % self.MAIN_URL)
+                    return
+                continue
+            if SITE_MARKER not in data:
                 continue
             final = getattr(data, "meta", {}).get("url", "") or url
             base = self.cm.ph.getSearchGroups(final, r"^(https?://[^/]+)")[0]
             if base:
                 self.MAIN_URL = base + "/"
+            self.domainChecked = True
             printDBG("Dizipal domain: %s" % self.MAIN_URL)
             return
+        self.domainRetryAt = time.time() + 60  # none answered: not again for every page of this list
 
     def _siteUrl(self, url):
         # favourites keep the domain of the day they were added - the site hops domains

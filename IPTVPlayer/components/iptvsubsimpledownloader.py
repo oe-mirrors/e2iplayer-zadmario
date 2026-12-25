@@ -16,6 +16,7 @@ from Plugins.Extensions.IPTVPlayer.iptvdm.downloaderhelpers import shellQuote
 ###################################################
 from Plugins.Extensions.IPTVPlayer.p2p3.manipulateStrings import ensure_str
 from Plugins.Extensions.IPTVPlayer.p2p3.pVer import isPY2
+from Plugins.Extensions.IPTVPlayer.libs.pCommon import maskSecrets
 ###################################################
 # FOREIGN import
 ###################################################
@@ -146,7 +147,7 @@ class IPTVSubSimpleDownloaderWidget(Screen):
         else:
             self["console"].setText(_('Subtitles downloaded successfully. [%s], conversion to UTF-8.') % self.downloader.getFullFileName())
             cmd = '%s "%s"' % (config.plugins.iptvplayer.uchardetpath.value, shellQuote(self.downloader.getFullFileName()))
-            printDBG("cmd[%s]" % cmd)
+            printDBG("cmd[%s]" % maskSecrets(cmd))
             self.workconsole = iptv_system(cmd, self.convertSubtitles)
 
     def convertSubtitles(self, code=127, encoding=""):

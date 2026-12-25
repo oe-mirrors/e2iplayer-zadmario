@@ -41,6 +41,25 @@ from os import path as os_path, listdir as os_listdir, access as os_access, W_OK
 ###################################################
 
 
+KEEP_SCRIPT = 'iptvupdate/custom/keep_user_hosts.sh'
+
+
+def isModKeepScript(path):
+    # the keep_user_hosts.sh of a mod package: with each update it copies the mod's old plugin files (settings, host
+    # selection, info window ...) and itself over the new ones - our own script only keeps files the new version lacks
+    try:
+        with open(path, 'rb') as f:
+            return b'KEEP_FILES_FORCE' in f.read()
+    except (IOError, OSError):
+        return False
+
+
+def getInstalledModScript():
+    # path of the mod's script in the installed plugin, '' without one
+    path = resolveFilename(SCOPE_PLUGINS, 'Extensions/IPTVPlayer/' + KEEP_SCRIPT)
+    return path if isModKeepScript(path) else ''
+
+
 class PyCurlUpdateDownloader(BaseDownloader):
     # an update file over pycurl, the HTTP stack of the hosts - when the box's wget fails at GitHub (an old wget
     # without TLS 1.2/SNI, a Busybox wget without https); the download runs in a plugin worker thread (AsyncMethod,
@@ -589,6 +608,9 @@ class UpdateMainAppImpl(IUpdateObjectInterface):
             if fileExists("%s/libs/iptvsubparser/_subparser.so" % os_path.join(self.ExtensionPath, 'IPTVPlayer')):
                 self.copyBinariesCmdList.append('cp -f "%s/libs/iptvsubparser/_subparser.so" "%s/libs/iptvsubparser/_subparser.so"  2>&1 ' % (os_path.join(self.ExtensionPath, 'IPTVPlayer'), os_path.join(self.ExtensionTmpPath, 'IPTVPlayer')))
 
+            if fileExists("%s/libs/e2ipycurl/pycurl.so" % os_path.join(self.ExtensionPath, 'IPTVPlayer')):
+                self.copyBinariesCmdList.append('cp -f "%s/libs/e2ipycurl/pycurl.so" "%s/libs/e2ipycurl/pycurl.so"  2>&1 ' % (os_path.join(self.ExtensionPath, 'IPTVPlayer'), os_path.join(self.ExtensionTmpPath, 'IPTVPlayer')))
+
             if fileExists("%s/libs/e2icjson/e2icjson.so" % os_path.join(self.ExtensionPath, 'IPTVPlayer')):
                 self.copyBinariesCmdList.append('cp -f "%s/libs/e2icjson/e2icjson.so" "%s/libs/e2icjson/e2icjson.so"  2>&1 ' % (os_path.join(self.ExtensionPath, 'IPTVPlayer'), os_path.join(self.ExtensionTmpPath, 'IPTVPlayer')))
 
@@ -831,10 +853,15 @@ class UpdateMainAppImpl(IUpdateObjectInterface):
         try:
             pathWithUserScripts = os_path.join(self.ExtensionPath, 'IPTVPlayer/iptvupdate/custom/')
             fileList = os_listdir(pathWithUserScripts)
-            for wholeFileName in fileList:
+            filePaths = [os_path.join(pathWithUserScripts, x) for x in fileList]
+            keepScript = os_path.basename(KEEP_SCRIPT)
+            if keepScript not in fileList or isModKeepScript(os_path.join(pathWithUserScripts, keepScript)):
+                # the script of the new version instead: hostxxx is kept, the files of the mod are replaced
+                filePaths = [os_path.join(pathWithUserScripts, x) for x in fileList if x != keepScript]
+                filePaths.append(os_path.join(self.ExtensionTmpPath, 'IPTVPlayer', KEEP_SCRIPT))
+            for filePath in filePaths:
                 # separate file name and file extension
-                fileName, fileExt = os_path.splitext(wholeFileName)
-                filePath = os_path.join(pathWithUserScripts, wholeFileName)
+                fileName, fileExt = os_path.splitext(filePath)
                 if os_path.isfile(filePath):
                     if fileExt in ['.pyo', '.pyc', '.py']:
                         interpreterBinName = 'python'

@@ -54,7 +54,7 @@ def strEncode(text, encoding='utf-8'):
 
 def ensure_binary(text, encoding='utf-8', errors='strict'): #based on six library
     if isPY2():
-        return text
+        return ensure_str(text, encoding, errors) if isinstance(text, unicode) else text  # noqa: F821
     else: #PY3
         if isinstance(text, bytes):
           return text

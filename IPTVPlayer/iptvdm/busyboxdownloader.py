@@ -12,6 +12,7 @@ from Plugins.Extensions.IPTVPlayer.tools.iptvtools import printDBG, printExc, ip
 from Plugins.Extensions.IPTVPlayer.iptvdm.basedownloader import BaseDownloader
 from Plugins.Extensions.IPTVPlayer.iptvdm.wgetdownloader import WgetDownloader
 from Plugins.Extensions.IPTVPlayer.iptvdm.iptvdh import DMHelper
+from Plugins.Extensions.IPTVPlayer.libs.pCommon import maskSecrets
 ###################################################
 
 ###################################################
@@ -69,7 +70,7 @@ class BuxyboxWgetDownloader(WgetDownloader):
         self.infoFrom = info_from
 
         cmd = 'wget ' + '"' + self.url + '" -O "' + self.filePath + '" > /dev/null'
-        printDBG("Download cmd[%s]" % cmd)
+        printDBG("Download cmd[%s]" % maskSecrets(cmd))
 
         self.console = eConsoleAppContainer()
         self.console_appClosed_conn = eConnectCallback(self.console.appClosed, self._cmdFinished)

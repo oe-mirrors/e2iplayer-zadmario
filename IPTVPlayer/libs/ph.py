@@ -300,8 +300,8 @@ def clean_html(html):
         html = unescape(html)
         if html == prev:
             break
-    if not isPY2():
-        html = ZERO_WIDTH_RE.sub("", html)
+    if not isinstance(html, bytes):
+        html = ZERO_WIDTH_RE.sub(u"", html)
     html = re.sub(r"\s+", " ", html)
     if isPY2():
         return ensure_str(html.strip())

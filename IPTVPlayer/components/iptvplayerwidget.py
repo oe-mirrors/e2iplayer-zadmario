@@ -57,14 +57,14 @@ from Plugins.Extensions.IPTVPlayer.tools.iptvtools import FreeSpace as iptvtools
                                                           GetE2VideoModeChoices, GetE2VideoMode, SetE2VideoMode, TestTmpCookieDir, TestTmpJSCacheDir,\
                                                           ClearTmpCookieDir, ClearTmpJSCacheDir, SetTmpCookieDir, SetTmpJSCacheDir,\
                                                           GetEnabledHostsList, SaveHostsOrderList, GetHostsAliases, formatBytes, getExcMSG, \
-                                                          findT9JumpIndex, StripColorCodes, GITHUB_UPDATE_REPO, GetHostLoadInfo, \
+                                                          findT9JumpIndex, rm, StripColorCodes, GITHUB_UPDATE_REPO, GetHostLoadInfo, \
                                                           ExtePlayer3Version, ExtePlayer3CoversBufferingReason, WarmExtePlayer3Info
 from Plugins.Extensions.IPTVPlayer.tools.iptvhostgroups import IPTVHostsGroups
 from Plugins.Extensions.IPTVPlayer.components.iptvhostpin import AskHostPin, ClearUnlockedHosts, HostNeedsPin, IsHostUnlocked
 from Plugins.Extensions.IPTVPlayer.iptvdm.iptvdh import DMHelper
 from Plugins.Extensions.IPTVPlayer.iptvdm.iptvbuffui import E2iPlayerBufferingWidget
 from Plugins.Extensions.IPTVPlayer.iptvdm.iptvdmapi import IPTVDMApi, DMItem
-from Plugins.Extensions.IPTVPlayer.iptvupdate.updatemainwindow import IPTVUpdateWindow, UpdateMainAppImpl
+from Plugins.Extensions.IPTVPlayer.iptvupdate.updatemainwindow import IPTVUpdateWindow, UpdateMainAppImpl, getInstalledModScript
 
 from Plugins.Extensions.IPTVPlayer.components.iptvplayerinit import TranslateTXT as _, IPTVPlayerNeedInit, GetIPTVPlayerLastHostError, GetIPTVNotify, GetIPTVSleep, \
     SetIPTVPlayerActiveHostGetter
@@ -2059,7 +2059,23 @@ class E2iPlayerWidget(Screen):
         self.loadSpinner()
         self.hideSpinner()
         self.checkBlacklistedImage()
-        self.askUpdateAvailable(self.selectHost)
+        if getInstalledModScript():
+            self.askReplaceMod()
+        else:
+            self.askUpdateAvailable(self.selectHost)
+
+    def askReplaceMod(self):
+        # after the update from a mod package its old files are still there (isModKeepScript): offered once, after "No"
+        # the next update replaces them
+        message = _('Files of a modified E2iPlayer version are still installed. Reinstall E2iPlayer now to replace them?\nThe settings and hostxxx are kept.')
+        self.session.openWithCallback(self.answerReplaceMod, MessageBox, text=message, type=MessageBox.TYPE_YESNO)
+
+    def answerReplaceMod(self, ret):
+        if ret:
+            self.session.openWithCallback(self.selectHost, IPTVUpdateWindow, UpdateMainAppImpl(self.session, allowTheSameVersion=True))
+        else:
+            rm(getInstalledModScript())
+            self.askUpdateAvailable(self.selectHost)
 
     def __requestCheckUpdate(self):
         # the version.py of the GitHub repository the update window installs from (normal and opkg installs);
@@ -2960,6 +2976,9 @@ class E2iPlayerWidget(Screen):
         if not self.isInWorkThread():
             self["list"].hide()
             GetIPTVSleep().Reset()
+            # an empty list / "No valid links" only names errors of this request: printExc keeps the last
+            # exception of any host or of the player until someone reads it
+            getExcMSG(True)
 
             if type not in ['ForVideoLinks', 'ResolveURL', 'ForArticleContent', 'ForFavItem', 'PerformCustomAction']:
                 # hide bottom panel

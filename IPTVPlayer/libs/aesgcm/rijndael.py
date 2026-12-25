@@ -28,7 +28,6 @@ If any strings are of the wrong length a ValueError is thrown
 """
 
 from .deprecations import deprecated_class_name
-import sys
 
 # ported from the Java reference code by Bram Cohen, bram@gawth.com, April 2001
 # this code is public domain, unless someone makes
@@ -941,18 +940,12 @@ class Rijndael(object):
 
         # copy user material bytes into temporary ints
         tk = []
-        if sys.version_info < (3, 0):
-            for i in range(0, KC):
-                tk.append(
-                    (ord(key[i * 4]) << 24) | (ord(key[i * 4 + 1]) << 16)
-                    | (ord(key[i * 4 + 2]) << 8) | ord(key[i * 4 + 3])
-                )
-        else:
-            for i in range(0, KC):
-                tk.append(
-                    (key[i * 4] << 24) | (key[i * 4 + 1] << 16)
-                    | (key[i * 4 + 2] << 8) | key[i * 4 + 3]
-                )
+        key = bytearray(key)  # numbers on Python 2 as well, for str and bytearray
+        for i in range(0, KC):
+            tk.append(
+                (key[i * 4] << 24) | (key[i * 4 + 1] << 16)
+                | (key[i * 4 + 2] << 8) | key[i * 4 + 3]
+            )
 
         # copy values into round key arrays
         t = 0

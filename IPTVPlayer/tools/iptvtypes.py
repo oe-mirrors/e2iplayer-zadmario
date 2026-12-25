@@ -38,6 +38,8 @@ def enum(**enums):
 #                           off (several joined by ","); with exteplayer3 as player and a build that covers all of them
 #                           the flag is ignored (ExtePlayer3CoversBufferingReason, tools/iptvtools.py)
 #   "iptv_drm_keys":        "kidhex:keyhex,..." CENC (ClearKey) keys: exteplayer3 with "drmkey" gets them as --key
+#   "iptv_h264_level":      "4.2": the H.264 SPS says a level the box decoders refuse (6.0 - no picture, the last one
+#                           stays); the ffmpeg downloader (buffering, merge://, downloads) writes this level instead
 
 #   "Host": http header field
 #   "User-Agent": http header field

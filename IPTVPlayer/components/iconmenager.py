@@ -6,7 +6,7 @@
 from Plugins.Extensions.IPTVPlayer.components.asynccall import AsyncMethod
 from Plugins.Extensions.IPTVPlayer.libs.crypto.hash.md5Hash import MD5
 from Plugins.Extensions.IPTVPlayer.libs.pCommon import common, ConvertibleImageFirstBytes, ImageFileNeedsPreparing, PrepareImageFile, \
-    DescribeImageFile, MatchFirstBytes
+    DescribeImageFile, MatchFirstBytes, RotateImageFile
 from Plugins.Extensions.IPTVPlayer.libs.urlparser import urlparser
 from Plugins.Extensions.IPTVPlayer.tools.iptvtools import mkdirs, \
                       FreeSpace as iptvtools_FreeSpace, \
@@ -524,7 +524,11 @@ class IconMenager:
 
         params = MergeDicts(params, params_cfad)
 
+        rotate = getattr(img_url, 'meta', {}).get('icon_rotate', 0)
         ret = self.cm.saveWebFile(file_path, img_url, addParams=params)
         if not ret['sts']:
             self.lastError = ret.get('reason') or 'download failed'
+        elif rotate == 180:
+            # a site that stores its thumbnails upside down and turns them back with CSS (url meta of the host)
+            RotateImageFile(file_path)
         return ret['sts']

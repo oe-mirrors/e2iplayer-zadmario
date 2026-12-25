@@ -3,10 +3,14 @@
 
 """Pure-Python AES implementation."""
 
-import sys
 from .aes import AES
 from .rijndael import Rijndael
 from .cryptomath import bytesToNumber, numberToByteArray
+try:
+    # pycrypto / pycryptodome of the image: the same key stream, but in C
+    from Crypto.Cipher import AES as CryptoAES
+except Exception:
+    CryptoAES = None
 
 __all__ = ['new', 'Python_AES']
 
@@ -87,6 +91,7 @@ class Python_AES_CTR(AES):
     def __init__(self, key, mode, IV):
         super(Python_AES_CTR, self).__init__(key, mode, IV, "python")
         self.rijndael = Rijndael(key, 16)
+        self.key = key
         self.IV = IV
         self._counter_bytes = 16 - len(self.IV)
         self._counter = self.IV + bytearray(b'\x00' * self._counter_bytes)
@@ -108,15 +113,18 @@ class Python_AES_CTR(AES):
             raise OverflowError("CTR counter overflowed")
 
     def encrypt(self, plaintext):
+        plaintext = bytearray(plaintext)  # numbers on Python 2 as well, for str and bytearray
         mask = bytearray()
+        if CryptoAES is not None and plaintext:
+            counters = bytearray()
+            while len(counters) < len(plaintext):
+                counters += self._counter
+                self._counter_update()
+            mask += CryptoAES.new(bytes(self.key), CryptoAES.MODE_ECB).encrypt(bytes(counters))
         while len(mask) < len(plaintext):
             mask += self.rijndael.encrypt(self._counter)
             self._counter_update()
-        if sys.version_info < (3, 0):
-            inp_bytes = bytearray(ord(i) ^ j for i, j in zip(plaintext, mask))
-        else:
-            inp_bytes = bytearray(i ^ j for i, j in zip(plaintext, mask))
-        return inp_bytes
+        return bytearray(i ^ j for i, j in zip(plaintext, mask))
 
     def decrypt(self, ciphertext):
         return self.encrypt(ciphertext)

@@ -32,7 +32,7 @@ from Plugins.Extensions.IPTVPlayer.components.iptvdirbrowser import IPTVFileSele
 from Plugins.Extensions.IPTVPlayer.components.configextmovieplayer import ConfigExtMoviePlayerBase, ConfigExtMoviePlayer
 from Plugins.Extensions.IPTVPlayer.components.iptvlcd import IPTVExtMoviePlayerColorSummary, IPTVExtMoviePlayerSummary, addLcdSources, isLargeLcd, lcdTimeHM, \
     lcdImage169Wanted, lcdImage169File
-from Plugins.Extensions.IPTVPlayer.libs.pCommon import CParsingHelper
+from Plugins.Extensions.IPTVPlayer.libs.pCommon import CParsingHelper, maskSecrets
 ###################################################
 from Plugins.Extensions.IPTVPlayer.libs.urlparser import urlparser
 from Plugins.Extensions.IPTVPlayer.libs.subtitlesmatch import langCode, langName
@@ -471,6 +471,8 @@ class IPTVExtMoviePlayer(Screen):
         # resumed with --start: the infobar once the player knows the length
         self.showInfoBarAtLength = False
         self.downloader = additionalParams.get('downloader', None)
+        # buffering: what the buffering screen knows about the stream (the buffer file has no meta of the link)
+        self.bufferedLive = bool(additionalParams.get('file-download-live', False))
         self.chapters, self.descriptionText = self.loadChapters(filesrcLocation, additionalParams)
         self.chapterLastIdx = -1
         self.chapterJump = None  # (position, time) of the last chapter jump, see chapterPosMs()
@@ -621,7 +623,8 @@ class IPTVExtMoviePlayer(Screen):
 
         # VIDEO options
         self.defVideoOptions = {'aspect': None, 'aspect_choices': [], 'policy': None, 'policy_choices': [], 'policy2': None, 'policy2_choices': [], 'videomode': additionalParams.get('defaul_videomode', None), 'videomode_choices': GetE2VideoModeChoices()}
-        self.videoOptSetters = {'aspect': SetE2VideoAspect, 'policy': SetE2VideoPolicy, 'policy2': SetE2VideoPolicy}
+        # /proc/stb/video/policy is Enigma2's policy for 4:3 pictures, policy2 the one for 16:9
+        self.videoOptSetters = {'aspect': SetE2VideoAspect, 'policy': SetE2VideoPolicy, 'policy2': lambda val: SetE2VideoPolicy(val, '2')}
         self.currVideoOptions = {'aspect': None, 'policy': None, 'policy2': None, 'videomode': None}
 
         # AUDIO options
@@ -867,7 +870,7 @@ class IPTVExtMoviePlayer(Screen):
         return defVideoOptions
 
     def applyVideoOptions(self, newOptions):
-        printDBG("applyVideoOptions newOptions[%s] ")
+        printDBG("applyVideoOptions newOptions[%s]" % newOptions)
         options = ['aspect', 'policy', 'policy2']
         for opt in options:
             val = newOptions.get(opt, None)
@@ -878,7 +881,7 @@ class IPTVExtMoviePlayer(Screen):
         printDBG("selectVideoOptions")
         options = []
         currIdx = 0
-        optionsTab = [{'title': _('Video policy'), 'name': 'policy'}, {'title': _('Video policy for 4:3'), 'name': 'policy2'}, {'title': _('Aspect'), 'name': 'aspect'}, {'title': _('Video mode'), 'name': 'videomode'}]
+        optionsTab = [{'title': _('Video policy'), 'name': 'policy2'}, {'title': _('Video policy for 4:3'), 'name': 'policy'}, {'title': _('Aspect'), 'name': 'aspect'}, {'title': _('Video mode'), 'name': 'videomode'}]
         for option in optionsTab:
             if len(self.defVideoOptions[option['name'] + '_choices']) < 2:
                 continue
@@ -1315,7 +1318,9 @@ class IPTVExtMoviePlayer(Screen):
             if -1 == trackIdx:
                 trackIdx = self.metaHandler.addSubtitleTrack({"title": fileName, "id": "", "provider": "", "lang": lang, "delay_ms": 0, "path": filePath})
             self.metaHandler.setSubtitleIdx(trackIdx)
-            self.enableSubtitles(encoding)
+            # remembered with the track: the next play and the menu load it with the right characters
+            self.metaHandler.setSubtitleTrackEncoding(encoding)
+            self.enableSubtitles()
 
     def disableSubtitles(self):
         self.playback['SubtitleTrack'] = {'id': -1}
@@ -1323,6 +1328,7 @@ class IPTVExtMoviePlayer(Screen):
         self.subHandler['embedded_handler'].flushSubtitles()
         self.hideSubtitles()
         self.subHandler['enabled'] = False
+        self.subHandler['timer'].stop()
         self.updateSubSynchroControl()
 
     def enableEmbeddedSubtitles(self, id):
@@ -1431,7 +1437,7 @@ class IPTVExtMoviePlayer(Screen):
         if files:
             self.openSubtitlesFromFileCallback(files[0])
 
-    def enableSubtitles(self, encoding='utf-8'):
+    def enableSubtitles(self):
         printDBG("enableSubtitles")
         if self.isClosing:
             return
@@ -1451,7 +1457,7 @@ class IPTVExtMoviePlayer(Screen):
             self.metaHandler.removeSubtitleTrack(self.metaHandler.getSubtitleIdx())
             self._autoEnableSubtitleFile()
             return
-        sts = self.subHandler['handler'].loadSubtitles(path, encoding)
+        sts = self.subHandler['handler'].loadSubtitles(path, track.get('encoding') or 'utf-8')
         if not sts:
             # we will remove this subtitles track as it is can not be used
             self.metaHandler.removeSubtitleTrack(self.metaHandler.getSubtitleIdx())
@@ -1534,16 +1540,15 @@ class IPTVExtMoviePlayer(Screen):
         if stripLine:
             text = text.strip()
 
+        topTag = '{\\an8}'
+        subOnTopHack = text.startswith(topTag)
+        if subOnTopHack:
+            text = text[len(topTag):]
+
         if self.subLinesNum == 1 and 'transparent' == self.subConfig['background']:
             self['subLabel1'].setText(text)
             self['subLabel1'].show()
         else:
-            if text.startswith('{\\an8}'):
-                text = text[6:]
-                subOnTopHack = True
-            else:
-                subOnTopHack = False
-
             if self.subLinesNum == 1:
                 lineHeight = self.subConfig['line_height'] * text.count('\n')
                 text = [text]
@@ -1577,9 +1582,9 @@ class IPTVExtMoviePlayer(Screen):
                     printDBG("lines [%d] width[%d] worlds[%d]" % (len(text), textSize[0], lnText.count(' ')))
                     if breakToLongLine and len(text) == 1 and textSize[0] >= dW and lnText.count(' ') > 4:
                         lnText = lnText.split(' ')
-                        splitWord = len(lnText) / 2 + 1
+                        splitWord = len(lnText) // 2 + 1
                         lnText = '%s\n%s' % (' '.join(lnText[:splitWord]), ' '.join(lnText[splitWord:]))
-                        self.setSubtitlesText(lnText, False, False)
+                        self.setSubtitlesText(topTag + lnText if subOnTopHack else lnText, False, False)
                         return
 
                     lW = textSize[0] + self.subConfig['font_size'] / 2
@@ -1693,7 +1698,7 @@ class IPTVExtMoviePlayer(Screen):
                 remained = max(0, length - curr)
                 self['lcdRemained'].setText('-' + str(timedelta(seconds=remained)))
                 self['lcdRemainedHM'].setText(lcdTimeHM(remained))
-                self['lcdRemainedMin'].setText('%d' % (remained // 60) if remained > 60 else '+%ds' % remained)
+                self['lcdRemainedMin'].setText('%d' % (remained // 60) if remained >= 60 else '+%ds' % remained)
                 self['lcdRemainedShort'].setText('+%d %s' % (remained // 60, _('min')) if remained >= 60 else '+%ds' % remained)
                 self['lcdLength'].setText(str(timedelta(seconds=length)))
                 self['lcdLengthHM'].setText(lcdTimeHM(length))
@@ -1889,13 +1894,44 @@ class IPTVExtMoviePlayer(Screen):
         # trigger delayed seek
         self.playback['GoToSeekTimer'].start(1000)
 
+    def getLocalFilePath(self):
+        # the file the player reads when it is one here: a download or the buffer file
+        path = self.fileSRC
+        if path.startswith('file://'):
+            path = path[len('file://'):].replace('//', '/')
+        return str(path) if '://' not in path and os_path.isfile(path) else ''
+
+    def isLivePlayback(self):
+        # a stream without a position to come back to: marked by the link, else what the playback shows. The length of
+        # a local file still being written grows too, that is no live stream
+        mark = self.fileSRC.meta.get('iptv_livestream')
+        if mark is not None:
+            return bool(mark)
+        if self.bufferedLive:
+            return True
+        return bool(self.playback['LiveDetected']) and not (None is self.downloader and self.getLocalFilePath())
+
     def saveLastPlaybackTime(self):
         lastPosition = self.playback.get('ConfirmedCTime', 0)
-        if config.plugins.iptvplayer.remember_last_position.value and lastPosition > 0 and self.playback['Length'] > (config.plugins.iptvplayer.remember_last_position_time.value * 60):
-                self.metaHandler.setLastPosition(lastPosition)
+        length = self.playback['Length'] or 0
+        if config.plugins.iptvplayer.remember_last_position.value and self.isLivePlayback():
+            if self.metaHandler.getLastPosition() > 0:
+                # saved by an older version: the next start would jump there
+                self.metaHandler.setLastPosition(-1)
+            return
+        if config.plugins.iptvplayer.remember_last_position.value and lastPosition > 0 and length > (config.plugins.iptvplayer.remember_last_position_time.value * 60):
+            # watched to the end: the next start begins at 0 instead of at the old position. With buffering the length
+            # is only the length of the part written so far, unless the downloader knows the whole duration or the file
+            # is complete
+            # (a length the player did not report, or of a live stream, follows the position: always "at the end")
+            lengthKnown = (None is self.downloader or self.downloader.hasDurationInfo() or self.playback.get('BufferFill', 0) >= 100000) and self.playback['LengthFromPlayerReceived'] and not self.playback['LiveDetected']
+            if lengthKnown and lastPosition >= length - max(30, length * 0.03):
+                printDBG("saveLastPlaybackTime position[%r] length[%r] watched to the end -> reset" % (lastPosition, length))
+                lastPosition = -1
+            self.metaHandler.setLastPosition(lastPosition)
 
     def loadLastPlaybackTime(self):
-        if config.plugins.iptvplayer.remember_last_position.value and self.lastPosition < 1:
+        if config.plugins.iptvplayer.remember_last_position.value and self.lastPosition < 1 and not self.isLivePlayback():
             self.lastPosition = self.metaHandler.getLastPosition()
 
     # handling of RCU keys
@@ -1951,11 +1987,18 @@ class IPTVExtMoviePlayer(Screen):
         current = self.playback['CurrentTime']
         if None is not self.downloader and self.downloader.hasDurationInfo() and current >= 0 and self.playback['Length'] > 10:
             target = min(max(current + val, 0), self.playback['Length'] - 10)
+            if val > 0:
+                # (in the last 10 seconds a forward key must not jump back)
+                target = max(target, current)
             if bufferedEnd is not None:
                 target = min(target, max(bufferedEnd, current))
         elif bufferedEnd is not None and val > 0 and current >= 0:
             # (inside the last seconds of the buffered part a forward key must not jump back)
-            target = min(current + val, max(bufferedEnd, current))
+            target = current + val
+            if self.playback['Length'] > 10:
+                # (like above: a skip key does not end the film)
+                target = max(min(target, self.playback['Length'] - 10), current)
+            target = min(target, max(bufferedEnd, current))
         else:
             self.extPlayerCmddDispatcher.doSeek(val)
             return
@@ -2408,7 +2451,7 @@ class IPTVExtMoviePlayer(Screen):
             params['id'] = int(obj['id'])
             params['start'] = int(obj['s'])
             params['end'] = int(obj['e'])
-            params['text'] = str(obj['t'])
+            params['text'] = ensure_str(obj['t'])
             return params
 
         if None == data or self.isClosing:
@@ -2677,7 +2720,8 @@ class IPTVExtMoviePlayer(Screen):
         playerDefOptions = self.getE2AudioOptions()
         audioOptions = ['ac3', 'aac']
         for opt in audioOptions:
-            if playerDefOptions[opt] != None and playerDefOptions[opt] != self.defAudioOptions[opt]:
+            # (None: closed before the playback started, nothing was changed)
+            if playerDefOptions[opt] is not None and self.defAudioOptions[opt] is not None and playerDefOptions[opt] != self.defAudioOptions[opt]:
                 SetE2AudioCodecMixOption(opt, self.defAudioOptions[opt])
         self.metaHandler.save()
 
@@ -3007,7 +3051,7 @@ class IPTVExtMoviePlayer(Screen):
         self.console_stderrAvail_conn = eConnectCallback(self.console.stderrAvail, self.eplayer3DataAvailable)
         #if 'gstplayer' == self.player:
         #    self.console_stdoutAvail_conn = eConnectCallback(self.console.stdoutAvail, self.eplayer3DataAvailable2 ) # work around to catch EOF event after seeking, pause .etc
-        printDBG("->||||||| onStart cmd[%s]" % cmd)
+        printDBG("->||||||| onStart cmd[%s]" % maskSecrets(cmd))
         self.console.execute(E2PrioFix(cmd, 1))
         self['statusIcon'].setPixmap(self.playback['statusIcons']['Play']) # sulge for test
         self['loopIcon'].setPixmap(self.playback['loopIcons']['Off'])
@@ -3236,15 +3280,16 @@ class IPTVExtMoviePlayer(Screen):
                 if not self.waitCloseFix['waiting']:
                     self.waitCloseFix['waiting'] = True
                     self.waitCloseFix['timer'].start(5000, True) # singleshot
-                try:
-                    socket_path = "/tmp/iptvplayer_extplayer_term_fd"
+                # only some players open this socket
+                socket_path = "/tmp/iptvplayer_extplayer_term_fd"
+                if os_path.exists(socket_path):
                     sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-                    sock.connect(socket_path)
-                    #sock.sendall("q")
-                except Exception:
-                    printExc()
-                finally:
-                    sock.close()
+                    try:
+                        sock.connect(socket_path)
+                    except Exception:
+                        printExc()
+                    finally:
+                        sock.close()
                 self.consoleWrite("q\n")
             else:
                 printDBG("IPTVExtMoviePlayer.extPlayerSendCommand unknown command[%s]" % command)

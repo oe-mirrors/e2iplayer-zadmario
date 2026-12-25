@@ -14,6 +14,7 @@ from Plugins.Extensions.IPTVPlayer.libs import m3u8
 from Plugins.Extensions.IPTVPlayer.iptvdm.basedownloader import BaseDownloader
 from Plugins.Extensions.IPTVPlayer.iptvdm.iptvdh import DMHelper
 from Plugins.Extensions.IPTVPlayer.iptvdm.m3u8downloader import M3U8Downloader
+from Plugins.Extensions.IPTVPlayer.libs.pCommon import maskSecrets
 ###################################################
 
 ###################################################
@@ -62,8 +63,8 @@ class EM3U8Downloader(M3U8Downloader):
         self.em3i8_params = params
 
         printDBG("===================EM3U8Downloader===================")
-        printDBG(self.em3u8_url.meta)
-        printDBG(self.em3u8_url.meta.get('iptv_refresh_cmd', ''))
+        printDBG(maskSecrets(self.em3u8_url.meta))
+        printDBG(maskSecrets(self.em3u8_url.meta.get('iptv_refresh_cmd', '')))
         printDBG("=====================================================")
         self.EM3U8linkProv.execute(self.em3u8_url.meta.get('iptv_refresh_cmd', ''))
 
