@@ -3,7 +3,7 @@
 # LOCAL import
 ###################################################
 from Plugins.Extensions.IPTVPlayer.components.iptvplayerinit import TranslateTXT as _
-from Plugins.Extensions.IPTVPlayer.tools.iptvtools import printDBG, printExc
+from Plugins.Extensions.IPTVPlayer.tools.iptvtools import printDBG, printExc, registerLogSecret
 from Plugins.Extensions.IPTVPlayer.libs.pCommon import common
 from Plugins.Extensions.IPTVPlayer.libs.urlparser import urlparser
 from Plugins.Extensions.IPTVPlayer.libs.e2ijson import loads as json_loads
@@ -13,8 +13,8 @@ from Plugins.Extensions.IPTVPlayer.libs.urlparserhelper import hex_md5
 ###################################################
 # FOREIGN import
 ###################################################
-from Components.config import config, ConfigSelection, ConfigYesNo, ConfigText, getConfigListEntry
-from hashlib import md5
+from Components.config import config, ConfigSelection, ConfigYesNo, getConfigListEntry
+from Plugins.Extensions.IPTVPlayer.components.configsecret import ConfigLogin, ConfigSecret
 ############################################
 
 ###################################################
@@ -22,8 +22,8 @@ from hashlib import md5
 ###################################################
 config.plugins.iptvplayer.filmontvcom_streamprotocol = ConfigSelection(default="rtmp", choices=[("rtmp", "rtmp"), ("rtsp", "rtsp"), ("hls", "HLS - m3u8")])
 config.plugins.iptvplayer.filmontvcom_premium = ConfigYesNo(default=False)
-config.plugins.iptvplayer.filmontvcom_login = ConfigText(default="", fixed_size=False)
-config.plugins.iptvplayer.filmontvcom_password = ConfigText(default="", fixed_size=False)
+config.plugins.iptvplayer.filmontvcom_login = ConfigLogin(default="", fixed_size=False)
+config.plugins.iptvplayer.filmontvcom_password = ConfigSecret(default="", fixed_size=False)
 
 
 def GetConfigList():
@@ -67,6 +67,7 @@ class FilmOnComApi:
                 try:
                     data = json_loads(data)
                     self.session_key = data['session_key']
+                    registerLogSecret(self.session_key)
                     self.comscore = data['comscore']
                     self.middleware = data['middleware']
                 except Exception:
@@ -76,9 +77,10 @@ class FilmOnComApi:
 
     def getUrlForChannel(self, channelID):
         printDBG('FilmOnComApi.getGroupList channelID[%r]' % channelID)
-        url = self.middleware + "/api/channel/%s?session_key=%s&quality=low" % (str(channelID), str(self.session_key))
 
-        def getUrlImpl(self, url):
+        def getUrlImpl(self):
+            # built here: the second try needs the key of the new session
+            url = self.middleware + "/api/channel/%s?session_key=%s&quality=low" % (str(channelID), str(self.session_key))
             urlsList = []
             sts, data = self.cm.getPage(url)
             if sts:
@@ -111,10 +113,10 @@ class FilmOnComApi:
             return urlsList
 
         self.initSession()
-        urlsList = getUrlImpl(self, url)
+        urlsList = getUrlImpl(self)
         if 0 == len(urlsList):
             self.initSession(force=True)
-            urlsList = getUrlImpl(self, url)
+            urlsList = getUrlImpl(self)
         return urlsList
 
     def getGroupList(self, force=False):
@@ -133,13 +135,6 @@ class FilmOnComApi:
                 currChannelsList.append(channel_it)
         return currChannelsList
 
-    def _getJsonItemlById(self, type, id):
-        printDBG('FilmOnComApi._getChannelById type[%r], id[%r]' % (type, id))
-        for item in self.jsonData[type]:
-            if item['id'] == id:
-                return item
-        return None
-
     def _getJsonDataIfNeed(self, type, force=False):
         printDBG('FilmOnComApi._getJsonDataIfNeed type[%r], force[%r]' % (type, force))
         if 0 == len(self.jsonData[type]) or force:
@@ -149,9 +144,9 @@ class FilmOnComApi:
 
     def _getJsonData(self, type):
         printDBG('FilmOnComApi._getJsonData type[%r]' % type)
-        url = self.middleware + '/api/%s?session_key=%s' % (type, str(self.session_key))
 
-        def getJsonDataImpl(self, url):
+        def getJsonDataImpl(self):
+            url = self.middleware + '/api/%s?session_key=%s' % (type, str(self.session_key))
             sts, data = self.cm.getPage(url)
             if sts:
                 try:
@@ -163,9 +158,9 @@ class FilmOnComApi:
             else:
                 data = []
             return data
-        self.jsonData[type] = getJsonDataImpl(self, url)
+        self.jsonData[type] = getJsonDataImpl(self)
         if 0 == len(self.jsonData[type]) and self.initSession(force=True):
-            self.jsonData[type] = getJsonDataImpl(self, url)
+            self.jsonData[type] = getJsonDataImpl(self)
         return 0 < len(self.jsonData[type])
 
     def _login(self):

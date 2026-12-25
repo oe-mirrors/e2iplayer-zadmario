@@ -6,7 +6,7 @@ from Plugins.Extensions.IPTVPlayer.components.iptvplayerinit import TranslateTXT
 from Plugins.Extensions.IPTVPlayer.components.isubprovider import CSubProviderBase, CBaseSubProviderClass
 from Plugins.Extensions.IPTVPlayer.libs.pCommon import DecodeGzipped
 
-from Plugins.Extensions.IPTVPlayer.tools.iptvtools import printDBG, printExc, GetDefaultLang, \
+from Plugins.Extensions.IPTVPlayer.tools.iptvtools import printDBG, printExc, GetDefaultLang, registerLogSecret, \
                                                           RemoveDisallowedFilenameChars, GetSubtitlesDir, rm
 from Plugins.Extensions.IPTVPlayer.libs.urlparserhelper import hex_md5
 ###################################################
@@ -195,16 +195,21 @@ class OpenSubOrgProvider(CBaseSubProviderClass):
 
     def _doLogin(self, login, password):
         lang = GetDefaultLang()
-        params = [login, hex_md5(password), lang, self.USER_AGENT]
+        # the API takes the MD5 like the password
+        passwordHash = hex_md5(password)
+        if password:
+            registerLogSecret(passwordHash)
+        params = [login, passwordHash, lang, self.USER_AGENT]
         sts, data = self._rpcMethodCall("LogIn", params)
         if sts and (None == data or 0 == len(data)):
             sts = False
-        printDBG(">>>>>>>>>>>>>>>>>>>>>>>>>>>>> data[%s]" % data)
+        printDBG("OpenSubOrgProvider._doLogin sts[%s] status[%s]" % (sts, data[0].get('status') if sts and isinstance(data[0], dict) else ''))
         if not sts:
             SetIPTVPlayerLastHostError(_('Login failed!'))
         elif ('' != login and self._checkStatus(data, 0)) or '' == login:
             if 'token' in data[0]:
                 self.loginToken = data[0]['token']
+                registerLogSecret(self.loginToken)
             else:
                 SetIPTVPlayerLastHostError(_('Get token failed!') + '\n' + _('Error message: \"%s\".\nError code: \"%s\".') % (self.lastApiError['code'], self.lastApiError['message']))
         else:

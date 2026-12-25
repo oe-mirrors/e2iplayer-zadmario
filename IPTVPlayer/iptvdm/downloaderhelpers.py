@@ -6,17 +6,21 @@
 # 07.12.2026 - subtitles of the link saved with a download (name.de.srt) or put into its MKV (setting "Subtitles"),
 #   HLS (WebVTT) subtitle tracks joined, a forced track flagged forced.
 # 13.12.2026 - a download's subtitles are fetched without the video's Origin, with it only when that fails (VOE: 404).
+# 25.12.2026 - a download's subtitles: an empty answer counts as failed, one more try with the track's own headers only,
+#   the wget commands run from a script file. Indonesian, Malay, Slovak, Thai and Vietnamese tracks get their language code.
 # 06.12.2026 - MKV_LANG_CODES: language tags of the audio tracks a download muxes into an MKV.
 ###################################################
 # LOCAL import
 ###################################################
 from Plugins.Extensions.IPTVPlayer.tools.iptvtools import printDBG, printExc, eConnectCallback, GetNice, E2PrioFix, GetTmpDir, GetDefaultLang
+from Plugins.Extensions.IPTVPlayer.libs.pCommon import maskSecrets
 ###################################################
 # FOREIGN import
 ###################################################
 from Tools.BoundFunction import boundFunction
 from Components.config import config
 from enigma import eConsoleAppContainer
+from glob import glob
 import os
 import re
 import signal
@@ -40,6 +44,14 @@ except NameError:
 # in the copy - a rewrite of the stream headers, no re-encoding. ffmpeg stops at once on other video codecs (HEVC ...)
 # and older builds do not know the option: the run goes again without it (h264FixRefused)
 H264_FIX_OPTS = ('-bsf:v', 'h264_metadata=zero_new_constraint_set_flags=1')
+
+
+def h264FixOpts(level=''):
+    # H264_FIX_OPTS, with level also the SPS level: the decoders of the boxes refuse a level above 5.2 and keep the
+    # last picture (wexiostream: 720p50 marked level 6.0); "4.2" covers 1080p60
+    if not level:
+        return H264_FIX_OPTS
+    return ('-bsf:v', 'h264_metadata=zero_new_constraint_set_flags=1:level=%s' % level)
 
 
 def h264FixRefused(text):
@@ -416,20 +428,27 @@ SUBTITLE_LANG_NAMES = {'ger': 'de', 'deu': 'de', 'german': 'de', 'deutsch': 'de'
                        'finnish': 'fi', 'rum': 'ro', 'ron': 'ro', 'romanian': 'ro', 'bul': 'bg', 'bulgarian': 'bg',
                        'hrv': 'hr', 'croatian': 'hr', 'srp': 'sr', 'serbian': 'sr', 'heb': 'he', 'hebrew': 'he',
                        'jpn': 'ja', 'japanese': 'ja', 'kor': 'ko', 'korean': 'ko', 'chi': 'zh', 'zho': 'zh',
-                       'chinese': 'zh', 'hin': 'hi', 'hindi': 'hi', 'per': 'fa', 'fas': 'fa', 'persian': 'fa'}
+                       'chinese': 'zh', 'hin': 'hi', 'hindi': 'hi', 'per': 'fa', 'fas': 'fa', 'persian': 'fa',
+                       'ind': 'id', 'indonesian': 'id', 'may': 'ms', 'msa': 'ms', 'malay': 'ms', 'slo': 'sk', 'slk': 'sk',
+                       'slovak': 'sk', 'tha': 'th', 'thai': 'th', 'vie': 'vi', 'vietnamese': 'vi'}
 # ISO 639-1 -> the ISO 639-2 code Matroska expects in a track's language tag; also the 2-letter codes taken as a
 # language at all ("CC", "HI" or "No subtitles" are none)
 MKV_LANG_CODES = {'de': 'ger', 'en': 'eng', 'fr': 'fre', 'es': 'spa', 'it': 'ita', 'pl': 'pol', 'ar': 'ara',
                   'tr': 'tur', 'ru': 'rus', 'pt': 'por', 'nl': 'dut', 'cs': 'cze', 'hu': 'hun', 'el': 'gre',
                   'uk': 'ukr', 'sv': 'swe', 'no': 'nor', 'da': 'dan', 'fi': 'fin', 'ro': 'rum', 'bg': 'bul',
                   'hr': 'hrv', 'sr': 'srp', 'he': 'heb', 'ja': 'jpn', 'ko': 'kor', 'zh': 'chi', 'hi': 'hin',
-                  'fa': 'per'}
+                  'fa': 'per', 'id': 'ind', 'ms': 'may', 'sk': 'slo', 'th': 'tha', 'vi': 'vie'}
 # the extensions of the subtitles saved next to a download (the download manager removes / renames them with it)
 SUBTITLE_SIDECAR_EXT = ('srt', 'ass')
 _CUE_TIME = re.compile(r'(?:(\d+):)?(\d{1,2}):(\d{2})[.,](\d{1,3})')
 # every tag but <i> <b> <u> and their ends; <i.class> becomes <i>
 _CUE_TAG = re.compile(r'<(?!/?[ibu]>)[^>]*>')
 _CUE_CLASS = re.compile(r'<([ibu])\.[^>]*>')
+# end of a cue: an empty line. A line with only blanks is text of the cue (YouTube's automatic captions start with
+# one), unless the next cue (its number or its times) follows
+_CUE_END = re.compile(r'\n\n+|\n[ \t]+\n(?=(?:[^\n]*\n)?[^\n]*-->)')
+# a word with its own time, YouTube's automatic captions: "so<00:00:12.759><c> in</c>"
+_CUE_WORD_TIME = re.compile(r'<\d+:\d\d:\d\d\.\d{3}><c>')
 _CUE_ENTITIES = (('&lt;', '<'), ('&gt;', '>'), ('&nbsp;', ' '), ('&lrm;', u'\u200e'), ('&rlm;', u'\u200f'), ('&amp;', '&'))
 
 
@@ -567,21 +586,29 @@ def joinWebVttSegments(parts):
     return u'\n\n'.join(out) + u'\n' if out else u''
 
 
-def subtitleWgetCmd(params, originParams, args):
+def subtitleWgetCmd(params, trackParams, originParams, args, outFile):
     # the silent wget of a download's subtitle file (args: the url, or -i list of HLS segment urls that -O joins
-    # into the one file, and -O file). originParams: the same
-    # headers plus the video's Origin, tried when the first run fails (wget exits non-zero on 404 / 403); its -O
-    # starts the file over
+    # into the one file, and -O outFile). Up to three steps, each only when the one before failed (wget exits
+    # non-zero on 404 / 403) or left the file empty (200 without a body): params = the track's headers plus the
+    # video's User-Agent / Referer, trackParams = the track's own headers only, originParams = params plus the
+    # video's Origin. Each step's -O starts the file over
     from Plugins.Extensions.IPTVPlayer.iptvdm.iptvdh import DMHelper
-    cmd = DMHelper.getBaseWgetCmd(params) + ' -T 20 -t 2 ' + args
-    if originParams:
-        cmd = '{ %s || %s ; }' % (cmd, DMHelper.getBaseWgetCmd(originParams) + ' -T 20 -t 2 ' + args)
-    return cmd + ' > /dev/null 2>&1'
+    steps = []
+    for stepParams in (params, trackParams, originParams):
+        if stepParams is not None and stepParams not in steps:
+            steps.append(stepParams)
+    cmds = ['%s -T 20 -t 2 %s && [ -s "%s" ]' % (DMHelper.getBaseWgetCmd(stepParams), args, shellQuote(outFile)) for stepParams in steps]
+    return '{ %s ; } > /dev/null 2>&1' % ' || '.join('{ %s ; }' % cmd for cmd in cmds)
 
 
 def _srtTime(match):
     hours, minutes, seconds, millis = match.groups()
     return '%02d:%02d:%02d,%03d' % (int(hours or 0), int(minutes), int(seconds), int(millis.ljust(3, '0')))
+
+
+def _cueMs(match):
+    hours, minutes, seconds, millis = match.groups()
+    return ((int(hours or 0) * 60 + int(minutes)) * 60 + int(seconds)) * 1000 + int(millis.ljust(3, '0'))
 
 
 def _cueLine(line):
@@ -598,7 +625,9 @@ def subtitleToSrt(text):
     if '[Script Info]' in text[:300]:
         return text, 'ass'
     cues = []
-    for block in re.split(r'\n[ \t]*\n', text):
+    rolling = _CUE_WORD_TIME.search(text) is not None
+    shown = ''
+    for block in _CUE_END.split(text):
         lines = block.strip('\n').split('\n')
         for idx, line in enumerate(lines):
             if '-->' in line:
@@ -606,9 +635,17 @@ def subtitleToSrt(text):
         else:
             continue  # WEBVTT header, NOTE / STYLE / REGION blocks
         times = list(_CUE_TIME.finditer(lines[idx]))
-        cueText = [line for line in (_cueLine(line) for line in lines[idx + 1:]) if line]
+        cueText = [_cueLine(line) for line in lines[idx + 1:]]
+        if rolling and len(times) > 1:
+            # every line comes three times: word by word, alone for 10 ms, then above the next line. Once is enough
+            if _cueMs(times[1]) - _cueMs(times[0]) <= 20:
+                continue
+            if cueText and cueText[0] and cueText[0] == shown and not _CUE_WORD_TIME.search(lines[idx + 1]):
+                del cueText[0]
+        cueText = [line for line in cueText if line]
         if len(times) < 2 or not cueText:
             continue
+        shown = cueText[-1]
         cues.append('%d\n%s --> %s\n%s' % (len(cues) + 1, _srtTime(times[0]), _srtTime(times[1]), '\n'.join(cueText)))
     if not cues:
         return '', ''
@@ -644,6 +681,33 @@ def subtitleSidecarFiles(basePath):
     return sorted(found)
 
 
+def isTempDownloadName(fileName):
+    # the output of a mux still running ("x.iptv.merge.tmp.mp4", "x.iptv.remux.tmp.mkv"): no entry of a file list
+    return re.search(r'\.iptv\.(?:merge|remux)\.tmp\.', fileName) is not None
+
+
+def removeDownloadFiles(fileName):
+    # the file of a download with what was saved for it: .txt, cover, subtitles, ffmpeg's kept command file, the temp
+    # file of a mux cut off by a crash. Never another video of the same base name ("x.mkv" when "x.mp4" goes) - that
+    # one keeps the .txt / cover / subtitles too, they carry the base name only
+    fileName = ensureText(fileName)
+    baseName = os.path.splitext(fileName)[0]
+    candidates = [fileName, fileName + '.cuts']  # .cuts: chapter marks, they carry the full file name
+    videoExts = ('.mp4', '.mkv', '.ts', '.webm', '.mov', '.flv', '.avi', '.m4v')
+    if not any(os.path.isfile(fsPath(baseName + ext)) for ext in videoExts if baseName + ext != fileName):
+        candidates.extend(baseName + ext for ext in ('.txt', '.jpg', '.jpeg'))
+        # "<the path ffmpeg was asked to write>.iptv.cmd" (KeepDebugArtifact()): the download may have been renamed to
+        # its real container since, so any extension
+        # (Python 2 has no glob.escape; fsPath: a unicode path with an umlaut fails there)
+        pattern = re.sub(r'([*?[])', r'[\1]', ensureText(baseName))
+        candidates.extend(glob(fsPath(pattern + '.*.iptv.cmd')) + glob(fsPath(pattern + '.iptv.remux.tmp.*')))
+        candidates.extend(subtitleSidecarFiles(baseName))
+    for path in candidates:
+        if os.path.isfile(fsPath(path)):
+            printDBG("removeDownloadFiles [%s]" % fsPath(path))
+            safeRemoveFile(path)
+
+
 class SidecarMixin(object):
     """
     Shared .txt / .jpg sidecar handling plus the generic "finish download"
@@ -675,7 +739,8 @@ class SidecarMixin(object):
         # subtitles of the link (setting "Subtitles"): fetched to temp files while the file downloads
         self.subConsole = None
         self.subConsole_appClosed_conn = None
-        self.subJobs = []  # [{'lang', 'title', 'tmp', 'url', 'params', 'hls'}]
+        self.subScript = ''  # the shell script of the running fetch
+        self.subJobs = []  # [{'lang', 'title', 'tmp', 'url', 'params', 'trackParams', 'originParams', 'hls'}]
         self.subFetching = False
         self.subHlsChecked = False  # the fetched files were checked for HLS subtitle playlists
         self.subWaiting = False  # the download is done and waits for the fetch
@@ -717,6 +782,9 @@ class SidecarMixin(object):
             except Exception:
                 printExc()
             self.subConsole = None
+            if self.subScript:
+                # first the script's shell, it would go on with the next wget
+                terminateToolsOfFile(self.subScript, ('sh',))
             for job in self.subJobs:
                 terminateToolsOfFile(job['tmp'], ('wget',))
             if self.subEmbedTmp:
@@ -727,6 +795,7 @@ class SidecarMixin(object):
         if self.subEmbedTmp:
             safeRemoveFile(self.subEmbedTmp)
             safeRemoveFile(self._subEmbedLogPath(self.subEmbedTmp))
+        self._removeSubtitleScript()
         self.subJobs = []
         self.subFetching = False
         self.subHlsChecked = False
@@ -735,12 +804,30 @@ class SidecarMixin(object):
         self.subEmbedTmp = ''
         self.subEmbedFiles = []
 
+    def _removeSubtitleScript(self):
+        if self.subScript:
+            safeRemoveFile(self.subScript)
+            self.subScript = ''
+
+    def _runSubtitleFetch(self, cmds, script):
+        # the wget commands one after the other from a script file: 20 and more tracks, each with its headers in up
+        # to three steps, would make a console command line of many KB
+        self._removeSubtitleScript()
+        self.subScript = script
+        if not writeUtf8TextFile(script, '\n'.join(ensureText(cmd) for cmd in cmds) + '\n'):
+            raise IOError('subtitle script not written: %s' % script)
+        console = eConsoleAppContainer()
+        self.subConsole_appClosed_conn = eConnectCallback(console.appClosed, self._subtitleFetchFinished)
+        self.subConsole = console
+        executeConsoleCmd(console, 'sh "%s"' % shellQuote(script))
+
     def _startSubtitleFetch(self, meta):
         # a real download only (the download manager sets allowFinalRename, buffered playback not): the tracks of the
         # wanted languages are fetched now with wget, in one console run while the file downloads - the links of a
         # site's subtitles often expire as the video link does. The video's User-Agent / Referer go along (not its
-        # Host, Range, Cookie ...: the subtitles mostly sit on another server); the track's own headers win. The
-        # video's Origin only when the fetch without it fails: VOE's subtitle server answers 404 to any Origin
+        # Host, Range, Cookie ...: the subtitles mostly sit on another server); the track's own headers win. When
+        # that gives nothing: without the video's headers, then with its Origin too (VOE's subtitle server answers 404
+        # to any Origin)
         try:
             mode = config.plugins.iptvplayer.download_subtitles.value
             if mode == 'off' or not getattr(self, 'allowFinalRename', False):
@@ -754,31 +841,38 @@ class SidecarMixin(object):
             cmds = []
             jobs = []
             for idx, track in enumerate(tracks):
-                url, params = DMHelper.getDownloaderParamFromUrl(track['url'])
-                params = dict(videoHeaders, **params)
+                url, trackParams = DMHelper.getDownloaderParamFromUrl(track['url'])
+                params = dict(videoHeaders, **trackParams)
                 originParams = dict(params, Origin=meta['Origin']) if meta.get('Origin') and not params.get('Origin') else None
                 tmp = GetTmpDir('.e2i_dlsub_%s_%d' % (stamp, idx))
-                cmds.append(subtitleWgetCmd(params, originParams, '"%s" -O "%s"' % (shellQuote(url), shellQuote(tmp))))
+                cmds.append(subtitleWgetCmd(params, trackParams, originParams, '"%s" -O "%s"' % (shellQuote(url), shellQuote(tmp)), tmp))
                 lang = subtitleLangCode(track.get('lang', '')) or subtitleLangCode(track.get('title', ''))
                 # an HLS track's playlist lands in tmp first, its segments follow (_startHlsSubtitleSegments)
                 jobs.append({'lang': lang, 'title': ensureText(track.get('title', '') or track.get('lang', '')), 'tmp': tmp,
-                             'url': url, 'params': params, 'originParams': originParams, 'hls': False})
+                             'url': url, 'params': params, 'trackParams': trackParams, 'originParams': originParams, 'hls': False})
             printDBG("%s subtitles to fetch: %r" % (self.__class__.__name__, [(job['lang'], job['title']) for job in jobs]))
-            console = eConsoleAppContainer()
-            self.subConsole_appClosed_conn = eConnectCallback(console.appClosed, self._subtitleFetchFinished)
-            self.subConsole = console
-            executeConsoleCmd(console, ' ; '.join(cmds))
-            # only a started fetch is waited for at the end of the download
+            # the jobs first: when the start fails, _clearSubtitleData() removes their files
             self.subJobs = jobs
+            self._runSubtitleFetch(cmds, GetTmpDir('.e2i_dlsub_%s.sh' % stamp))
+            # only a started fetch is waited for at the end of the download
             self.subFetching = True
         except Exception:
             printExc()
             self._clearSubtitleData()
 
+    @staticmethod
+    def _subtitleFileSize(path):
+        try:
+            return os.path.getsize(fsPath(path))
+        except OSError:
+            return -1
+
     def _subtitleFetchFinished(self, code=None):
         printDBG("%s subtitle fetch finished code[%r]" % (self.__class__.__name__, code))
         self.subConsole_appClosed_conn = None
         self.subConsole = None
+        self._removeSubtitleScript()
+        printDBG("%s subtitle files (bytes): %r" % (self.__class__.__name__, [(job['lang'] or job['title'], self._subtitleFileSize(job['tmp'])) for job in self.subJobs]))
         if not self.subHlsChecked:
             self.subHlsChecked = True
             if self._startHlsSubtitleSegments():
@@ -809,14 +903,11 @@ class SidecarMixin(object):
                 listFile = job['tmp'] + '.list'
                 if writeUtf8TextFile(listFile, '\n'.join(urls) + '\n'):
                     job['hls'] = True
-                    cmds.append(subtitleWgetCmd(job['params'], job.get('originParams'), '-i "%s" -O "%s"' % (shellQuote(listFile), shellQuote(job['tmp']))))
+                    cmds.append(subtitleWgetCmd(job['params'], job['trackParams'], job['originParams'], '-i "%s" -O "%s"' % (shellQuote(listFile), shellQuote(job['tmp'])), job['tmp']))
                     printDBG("%s subtitle [%s]: HLS playlist, %d segments" % (self.__class__.__name__, job['title'], len(urls)))
             if not cmds:
                 return False
-            console = eConsoleAppContainer()
-            self.subConsole_appClosed_conn = eConnectCallback(console.appClosed, self._subtitleFetchFinished)
-            self.subConsole = console
-            executeConsoleCmd(console, ' ; '.join(cmds))
+            self._runSubtitleFetch(cmds, self.subJobs[0]['tmp'] + '.sh')
             return True
         except Exception:
             printExc()
@@ -899,7 +990,7 @@ class SidecarMixin(object):
             cmd += ' -disposition:s:%d %s ' % (idx, 'default' if idx == default else ('forced' if subtitleIsForced(files[idx]) else '0'))
         # ffmpeg's warnings / errors go to the debug log when the mux fails (_subtitleEmbedFinished)
         cmd += ' -f matroska "%s" >"%s" 2>&1 ' % (shellQuote(self.subEmbedTmp), shellQuote(self._subEmbedLogPath(self.subEmbedTmp)))
-        printDBG("%s subtitle mux cmd[%s]" % (self.__class__.__name__, cmd))
+        printDBG("%s subtitle mux cmd[%s]" % (self.__class__.__name__, maskSecrets(cmd)))
         try:
             self.subConsole = eConsoleAppContainer()
             self.subConsole_appClosed_conn = eConnectCallback(self.subConsole.appClosed, self._subtitleEmbedFinished)
@@ -1073,7 +1164,7 @@ class SidecarMixin(object):
         convPath = tmpPath + '.jpg'
         safeRemoveFile(convPath)
         cmd = '%s -y -i "%s" -frames:v 1 -update 1 -q:v 2 "%s" > /dev/null 2>&1' % (ffmpeg, shellQuote(tmpPath), shellQuote(convPath))
-        printDBG("%s sidecar JPG is WebP/AVIF, convert cmd[%s]" % (name, cmd))
+        printDBG("%s sidecar JPG is WebP/AVIF, convert cmd[%s]" % (name, maskSecrets(cmd)))
         self.sidecarConsole = eConsoleAppContainer()
         self.sidecarConsole_appClosed_conn = eConnectCallback(self.sidecarConsole.appClosed, boundFunction(self._imgSidecarConverted, jpgPath, convPath))
         executeConsoleCmd(self.sidecarConsole, cmd)
@@ -1143,8 +1234,9 @@ class SidecarMixin(object):
             tmpPath = jpgPath + '.new'
             self.sidecarImgTmpPath = tmpPath
 
-            cmd = (config.plugins.iptvplayer.wgetpath.value or 'wget') + ' --header "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/73.0.3683.103 Safari/537.36" --no-check-certificate "%s" -O "%s" > /dev/null 2>&1' % (shellQuote(self.sidecarImg), shellQuote(tmpPath))
-            printDBG("%s sidecar JPG cmd[%s]" % (self.__class__.__name__, cmd))
+            # the download waits for it: a server that hangs must not hold it back (wget: 20 tries of 15 minutes)
+            cmd = (config.plugins.iptvplayer.wgetpath.value or 'wget') + ' -T 20 -t 2 --header "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/73.0.3683.103 Safari/537.36" --no-check-certificate "%s" -O "%s" > /dev/null 2>&1' % (shellQuote(self.sidecarImg), shellQuote(tmpPath))
+            printDBG("%s sidecar JPG cmd[%s]" % (self.__class__.__name__, maskSecrets(cmd)))
 
             self.waitingForSidecar = True
             self.sidecarConsole = eConsoleAppContainer()

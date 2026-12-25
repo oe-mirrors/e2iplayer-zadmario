@@ -11,7 +11,8 @@ from Plugins.Extensions.IPTVPlayer.libs.e2ijson import loads as json_loads
 ###################################################
 # FOREIGN import
 ###################################################
-from Components.config import config, ConfigSelection, ConfigYesNo, ConfigText, getConfigListEntry
+from Components.config import config, ConfigSelection, ConfigYesNo, getConfigListEntry
+from Plugins.Extensions.IPTVPlayer.components.configsecret import ConfigLogin, ConfigSecret
 from Plugins.Extensions.IPTVPlayer.p2p3.UrlLib import urllib_unquote_plus as unquote_plus
 ############################################
 
@@ -26,8 +27,8 @@ from Screens.MessageBox import MessageBox
 # Config options for HOST
 ###################################################
 config.plugins.iptvplayer.weebtv_premium = ConfigYesNo(default=True)
-config.plugins.iptvplayer.weebtv_login = ConfigText(default="", fixed_size=False)
-config.plugins.iptvplayer.weebtv_password = ConfigText(default="", fixed_size=False)
+config.plugins.iptvplayer.weebtv_login = ConfigLogin(default="", fixed_size=False)
+config.plugins.iptvplayer.weebtv_password = ConfigSecret(default="", fixed_size=False)
 config.plugins.iptvplayer.weebtv_videoquality = ConfigSelection(default="1", choices=[("0", _("Low")), ("1", _("Standard")), ("2", _("High (or HD)"))])
 
 
@@ -130,7 +131,7 @@ class WeebTvApi:
                             if 0 == online:
                                 online = 'offline'
                                 channel = ''
-                            elif 2 == online:
+                            else:
                                 online = 'online'
                                 channel = name
                             title = '%s - %s %s' % (title, user, online)

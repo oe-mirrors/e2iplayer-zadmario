@@ -123,7 +123,7 @@ class UnCaptchaReCaptchaMyE2iWidget(Screen):
         _("MyE2i sent the result of an older job - start the job again."),
     )
 
-    def __init__(self, session, title, sitekey, referer, captchaType, captchaAction='', captchaData=''):
+    def __init__(self, session, title, sitekey, referer, captchaType, captchaAction='', captchaData='', hint='', pageReferer=''):
         self.session = session
         Screen.__init__(self, session)
         self.sitekey = sitekey
@@ -131,6 +131,8 @@ class UnCaptchaReCaptchaMyE2iWidget(Screen):
         self.captchaType = captchaType
         self.captchaAction = captchaAction
         self.captchaData = captchaData
+        self.hint = hint  # what to do on the opened page: under the address on the box, as the job button text in the browser
+        self.pageReferer = pageReferer  # Referer the browser sends for the opened page (see mye2iserver.py)
 
         # Setting "MyE2i extension: increase security": a random per-session key (carried by the
         # QR code) and a short code (for the address typed by hand, shown in the window title);
@@ -146,7 +148,8 @@ class UnCaptchaReCaptchaMyE2iWidget(Screen):
             self.sessionPin = ''
 
         sz_w = 504 #getDesktop(0).size().width() - 190
-        sz_h = 300 #getDesktop(0).size().height() - 195
+        console_h = 250 if hint else 160  # the hint needs a few lines more
+        sz_h = 140 + console_h #getDesktop(0).size().height() - 195
         if sz_h < 500:
             sz_h += 4
         self.skin = """
@@ -157,7 +160,7 @@ class UnCaptchaReCaptchaMyE2iWidget(Screen):
              <widget name="label_red"    position="45,9"  zPosition="5" size="175,27" valign="center" halign="left" backgroundColor="black" font="Regular;21" transparent="1" foregroundColor="white" shadowColor="black" shadowOffset="-1,-1" />
              <widget name="label_yellow" position="265,9" zPosition="5" size="175,27" valign="center" halign="left" backgroundColor="black" font="Regular;21" transparent="1" foregroundColor="white" shadowColor="black" shadowOffset="-1,-1" />
              <widget name="title"        position="5,47"  zPosition="1" size="%d,23" font="Regular;20"            transparent="1"  backgroundColor="#00000000"/>
-             <widget name="console"      position="10,%d" zPosition="2" size="%d,160" valign="center" halign="center"   font="Regular;24" transparent="0" foregroundColor="white" backgroundColor="black"/>
+             <widget name="console"      position="10,%d" zPosition="2" size="%d,%d" valign="center" halign="center"   font="Regular;24" transparent="0" foregroundColor="white" backgroundColor="black"/>
              <widget name="qrcode"       position="%d,%d" size="%d,%d" zPosition="2" scale="1" alphatest="blend" transparent="1" />
             </screen>""" % (
                 title,
@@ -165,7 +168,7 @@ class UnCaptchaReCaptchaMyE2iWidget(Screen):
                 GetIconDir('red' + '.png'),
                 GetIconDir('yellow' + '.png'),
                 sz_w - 135,                # size title
-                (sz_h - 160) / 2, sz_w - 20, # console
+                (sz_h - console_h) / 2, sz_w - 20, console_h, # console
                 sz_w + (_QR_STRIP_WIDTH - _QR_SIZE) // 2 - 10, 66, _QR_SIZE, _QR_SIZE, # QR code
                 )
 
@@ -242,6 +245,7 @@ class UnCaptchaReCaptchaMyE2iWidget(Screen):
             'button_i_am_no_robot': _("I am no robot"),
             'button_please_wait': _("Please wait..."),
             'captcha_error': _("Captcha error:"),
+            'x_check_stalled': _("No check visible after 15 seconds? An ad blocker or privacy filter in this browser probably blocks Cloudflare (challenges.cloudflare.com) - switch it off for this site and reload the page."),
         }
 
     def _timoutCallback(self):
@@ -353,7 +357,10 @@ class UnCaptchaReCaptchaMyE2iWidget(Screen):
         self.workconsole['stdout'] = data
 
     def startExecution(self):
-        captcha = {'siteKey': self.sitekey, 'sameOrigin': True, 'siteUrl': self.referer, 'contextUrl': '/'.join(self.referer.split('/')[:3]), 'boundToDomain': True, 'stoken': None, 'captchaType': self.captchaType, 'captchaAction': self.captchaAction, 'captchaData': self.captchaData, 'token': self.sessionToken, 'pin': self.sessionPin, 'i18n': self._serverTexts(), 'tmpDir': GetTmpDir()}
+        serverTexts = self._serverTexts()
+        if self.hint:
+            serverTexts['job_nav'] = self.hint
+        captcha = {'siteKey': self.sitekey, 'sameOrigin': True, 'siteUrl': self.referer, 'contextUrl': '/'.join(self.referer.split('/')[:3]), 'boundToDomain': True, 'stoken': None, 'captchaType': self.captchaType, 'captchaAction': self.captchaAction, 'captchaData': self.captchaData, 'pageReferer': self.pageReferer, 'token': self.sessionToken, 'pin': self.sessionPin, 'i18n': serverTexts, 'tmpDir': GetTmpDir()}
         try:
             captcha = ensure_str(base64.b64encode(ensure_binary(json.dumps(captcha))))
         except Exception:
@@ -378,6 +385,8 @@ class UnCaptchaReCaptchaMyE2iWidget(Screen):
         if hostLine:
             printDBG('MyE2i: %s' % hostLine)
             consoleText = hostLine + '\n' + consoleText
+        if self.hint:
+            consoleText += '\n\n' + self.hint
         self["console"].setText(consoleText)
 
         self.workconsole['console'] = eConsoleAppContainer()

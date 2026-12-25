@@ -4,7 +4,7 @@
 ###################################################
 from Plugins.Extensions.IPTVPlayer.components.iptvplayerinit import TranslateTXT as _, SetIPTVPlayerLastHostError
 from Plugins.Extensions.IPTVPlayer.components.isubprovider import CSubProviderBase, CBaseSubProviderClass
-from Plugins.Extensions.IPTVPlayer.tools.iptvtools import printDBG, printExc, GetDefaultLang, byteify, \
+from Plugins.Extensions.IPTVPlayer.tools.iptvtools import printDBG, printExc, GetDefaultLang, registerLogSecret, byteify, \
                                                           RemoveDisallowedFilenameChars, GetSubtitlesDir
 from Plugins.Extensions.IPTVPlayer.libs.urlparserhelper import hex_md5
 ###################################################
@@ -272,11 +272,15 @@ class OpenSubtitlesRest(CBaseSubProviderClass):
             if not sts:
                 params = dict(self.defaultParams)
                 params['raw_post_data'] = True
-                post_data = loginData.format(login, hex_md5(password), 'en', self.USER_AGENT)
+                passwordHash = hex_md5(password)
+                if password:
+                    registerLogSecret(passwordHash)  # the API takes it like the password
+                post_data = loginData.format(login, passwordHash, 'en', self.USER_AGENT)
                 sts2, data = self.cm.getPage(loginUrl, params, post_data)
                 if sts2:
                     data = self.cm.ph.getDataBeetwenMarkers(data, '<name>token</name>', '</string>', False)[1].rsplit('>', 1)[-1].strip()
                     if data != '':
+                        registerLogSecret(data)
                         url = baseUrl.replace('/filead/', '/sid-%s/filead/' % data)
                         continue
                 if login != '':

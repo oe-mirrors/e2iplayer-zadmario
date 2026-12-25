@@ -188,6 +188,7 @@ class urlparser:
             "alions.pro": self.pp.parserJWPLAYER,  # add 061026
             "all3do.com": self.pp.parserDOOD,
             "alleneconomicmatter.com": self.pp.parserVOESX,  # add 061026
+            "allisonargueworker.com": self.pp.parserVOESX,  # add 151226
             "anafast.cyou": self.pp.parserJWPLAYER,
             "anafast.online": self.pp.parserJWPLAYER,  # add 061026
             "anafast.org": self.pp.parserJWPLAYER,  # add 061026
@@ -198,7 +199,6 @@ class urlparser:
             "anime4low.sbs": self.pp.parserJWPLAYER,
             "anime4up": self.pp.parserANIME4UP,  # add 111226 (hostanimeup sets host_name - the player domain changes)
             "anime7u.com": self.pp.parserJWPLAYER,  # add 061026
-            "animeshqip.uns.bio": self.pp.parserSBS,  # add 061026
             "ankrzkz.sbs": self.pp.parserJWPLAYER,  # add 061026
             "ankrznm.sbs": self.pp.parserJWPLAYER,  # add 061026
             "ano.cx": self.pp.parserSTREAMUP,  # add 061026
@@ -285,7 +285,6 @@ class urlparser:
             "chromotypic.com": self.pp.parserVOESX,  # add 061026
             "chuckle-tube.com": self.pp.parserVOESX,
             "cilootv.store": self.pp.parserJWPLAYER,  # add 061026
-            "cimanow.upns.online": self.pp.parserSBS,  # add 061026
             "cimanowtv.com": self.pp.parserCIMANOWTV,  # add 111026
             "cindyeyefinal.com": self.pp.parserVOESX,  # add 061026
             "cinegrab.com": self.pp.parserBYSE,
@@ -294,7 +293,6 @@ class urlparser:
             "claireguessthousand.com": self.pp.parserVOESX,  # add 211026
             "cloud.mail.ru": self.pp.parserCOUDMAILRU,
             "cloudorchestranova.com": self.pp.parserVIDSRC,
-            "coflix.upn.one": self.pp.parserSBS,
             "content.st": self.pp.parserCONTENTST,  # add 211126 (moflixstream)
             "coolciima.online": self.pp.parserJWPLAYER,  # add 061026
             "counterclockwisejacky.com": self.pp.parserVOESX,  # add 061026
@@ -377,7 +375,6 @@ class urlparser:
             "e4xb5c2xnz.sbs": self.pp.parserJWPLAYER,  # add 061026
             "earnvids.xyz": self.pp.parserJWPLAYER,  # add 031026
             "eb8gfmjn71.sbs": self.pp.parserJWPLAYER,
-            "ebd.cda.pl": self.pp.parserCDA,
             "edbrdl7pab.sbs": self.pp.parserJWPLAYER,
             "edwardarriveoften.com": self.pp.parserVOESX,  # add 061026
             "eghjrutf.sbs": self.pp.parserJWPLAYER,  # add 061026
@@ -409,6 +406,7 @@ class urlparser:
             "fastvid.cam": self.pp.parserJWPLAYER,  # add 041026
             "fastvip.space": self.pp.parserJWPLAYER,  # add 081026
             "fdewsdc.sbs": self.pp.parserJWPLAYER,
+            "fenixsite.rpmvid.com": self.pp.parserRPMSHARE,  # add 201226 (fenixsite, rpmshare panel)
             "fhjabs.com": self.pp.parserSTREAMUP,  # add 261126
             "figeterpiazine.com": self.pp.parserVOESX,  # add 061026
             "file-upload.com": self.pp.parserJWPLAYER,  # add 061026
@@ -433,9 +431,9 @@ class urlparser:
             "filemoon.to": self.pp.parserBYSE,
             "filemoon.wf": self.pp.parserBYSE,
             "fileone.tv": self.pp.parserFILEONETV,
+            "filesunny-play.com": self.pp.parserFILESUNNY,  # add 201226 (fenixsite)
             "filewatch.space": self.pp.parserJWPLAYER,  # add 081026
             "film77.xyz": self.pp.parserJWPLAYER,  # add 131126 (packed jwplayer, brstej)
-            "filma365.strp2p.site": self.pp.parserSBS,
             "filmi9.upns.xyz": self.pp.parserSBS,  # add 061026
             "firestream.site": self.pp.parserFIRESTREAM,  # add 061026
             "firestream.to": self.pp.parserFIRESTREAM,
@@ -490,7 +488,6 @@ class urlparser:
             "haxloppd.com": self.pp.parserJWPLAYER,
             "hayaatieadhab.sbs": self.pp.parserJWPLAYER,  # add 061026
             "hd-vk.com": self.pp.parserJWPLAYER,  # add 131126 (packed jwplayer, brstej)
-            "hd1.hdup20.com": self.pp.parserJWPLAYER,
             "hdbestvd.online": self.pp.parserJWPLAYER,
             "hdfilmcehennemi.mobi": self.pp.parserHDFILMCEHENNEMI,  # add 241026 (hdfilmcehennemi "Close" player)
             "hdfilmcehennemi.nl": self.pp.parserHDFILMCEHENNEMI,  # add 241026 (hdfilmcehennemi /rplayer/ "Rapidrame")
@@ -718,7 +715,6 @@ class urlparser:
             "netu.tv": self.pp.parserHQQ,
             "niramirus.com": self.pp.parserJWPLAYER,  # add 061026 (StreamWish mirror, e.g. pornbusy)
             "nonesnanking.com": self.pp.parserVOESX,  # add 061026
-            "nova.upn.one": self.pp.parserSBS,
             "nuvorel.top": self.pp.parserJWPLAYER,  # add 211126 (StreamRuby: all Ruby domains redirect here)
             # o
             "oafsuwb.com": self.pp.parserSTREAMUP,  # add 101226
@@ -747,7 +743,6 @@ class urlparser:
             "player.cuevana.ac": self.pp.parserHQQ,  # add 241026 (white-label Netu/waaw player, cuevana3)
             "player.pelisserieshoy.com": self.pp.parserEMBED69,  # add 241026 (embed69.org mirror, sololatino)
             "player.sorozatok.me": self.pp.parserHQQ,  # add 061026
-            "player.upn.one": self.pp.parserSBS,
             "player.zilla-networks.com": self.pp.parserZILLA,  # add 241026 (animeav1 "HLS" server)
             "playerwish.com": self.pp.parserJWPLAYER,
             "playhydrax.com": self.pp.parserABYSS,  # add 101226
@@ -777,7 +772,6 @@ class urlparser:
             "robertplacespace.com": self.pp.parserVOESX,  # add 061026
             "rpmhub.site": self.pp.parserSBS,  # add 081026
             "rpmshare.rpmstream.live": self.pp.parserRPMSHARE,  # add 061126
-            "rty1.film77.xyz": self.pp.parserJWPLAYER,
             "rubystm.com": self.pp.parserJWPLAYER,
             "rubystream.xyz": self.pp.parserJWPLAYER,  # add 061026
             "rubyvid.com": self.pp.parserJWPLAYER,  # add 061026
@@ -796,6 +790,7 @@ class urlparser:
             "securecdn.shop": self.pp.parserSBS,  # add 061026
             "secvideo1.online": self.pp.parserSST,  # add 061026
             "seekplayer.vip": self.pp.parserSBS,
+            "seen.st": self.pp.parserSEENST,  # add 201226 (fenixsite)
             "sendvid.com": self.pp.parserSENDVID,  # fix 071026
             "sethniceletter.com": self.pp.parserVOESX,  # add 061026
             "setplay": self.pp.parserSETPLAY,  # add 111226 (hostsetfilmizle sets host_name - the bridge domain changes)
@@ -811,7 +806,6 @@ class urlparser:
             "share4max.org": self.pp.parserMEGAMAX,  # add 211026 (cimalina: its only server, "Hosting unknown" before)
             "sharevideo.pl": self.pp.parserSHAREVIDEO,
             "shavetape.cash": self.pp.parserSTREAMTAPE,
-            "shiid4u.upn.one": self.pp.parserSBS,
             "short.icu": self.pp.parserABYSS,
             "simpulumlamerop.com": self.pp.parserVOESX,  # add 061026
             "smdfs40r.skin": self.pp.parserBYSE,
@@ -823,7 +817,6 @@ class urlparser:
             "sportsonline.to": self.pp.parserJWPLAYER,
             "srbe84.vidplayer.live": self.pp.parserSBS,  # add 061026
             "sruby.xyz": self.pp.parserJWPLAYER,  # add 061026
-            "ss.hd-vk.com": self.pp.parserJWPLAYER,
             "stape.fun": self.pp.parserSTREAMTAPE,
             "stbhg.click": self.pp.parserJWPLAYER,  # add 061026
             "stbnetu.xyz": self.pp.parserHQQ,
@@ -989,7 +982,6 @@ class urlparser:
             "videopark.top": self.pp.parserVIDEOPARK,  # add 191126 (jetfilmizle "Vip")
             "videoplays": self.pp.parserVIDEOPLAYS,  # add 111226 (hostdizipalorjinal sets host_name - the player domain changes)
             "videoplays.cfd": self.pp.parserVIDEOPLAYS,  # add 111226 (dizipalorjinal player)
-            "videoshar.uns.bio": self.pp.parserSBS,  # add 061026
             "viderea.online": self.pp.parserSTREAMUP,  # add 061026
             "videzz.net": self.pp.parserJWPLAYER,
             "vidfast.pro": self.pp.parserVIDCORE,
@@ -1128,6 +1120,7 @@ class urlparser:
             "wavehd.com": self.pp.parserJWPLAYER,
             "webcamera.mobi": self.pp.parserWEBCAMERAPL,
             "webcamera.pl": self.pp.parserWEBCAMERAPL,
+            "wexiostream.com": self.pp.parserWEXIOSTREAM,  # add 201226 (fenixsite)
             "wishembed.pro": self.pp.parserJWPLAYER,
             "wishfast.top": self.pp.parserJWPLAYER,  # add 061026
             "wishonly.site": self.pp.parserJWPLAYER,
@@ -1168,7 +1161,7 @@ class urlparser:
 
     @staticmethod
     def decorateParamsFromUrl(baseUrl, overwrite=False):
-        printDBG("urlparser.decorateParamsFromUrl >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>" + baseUrl)
+        # called for every line of a playlist, and the addresses of IPTV providers contain the login: not logged
         tmp = baseUrl.split("|")
         baseUrl = strwithmeta(tmp[0].strip(), strwithmeta(baseUrl).meta)
         KEYS_TAB = list(DMHelper.HANDLED_HTTP_HEADER_PARAMS)
@@ -1177,7 +1170,7 @@ class urlparser:
             baseParams = tmp[1].strip()
             try:
                 params = parse_qs(baseParams)
-                printDBG("PARAMS FROM URL [%s]" % params)
+                printDBG("PARAMS FROM URL %s" % sorted(params))
                 for key in params.keys():
                     if key not in KEYS_TAB:
                         continue
@@ -1191,27 +1184,6 @@ class urlparser:
                 printExc()
         baseUrl = urlparser.decorateUrl(baseUrl)
         return baseUrl
-
-    def preparHostForSelect(self, v, resolveLink=False):
-        urltab = []
-        i = 0
-        if len(v) > 0:
-            for url in list(v.values()) if type(v) is dict else v:
-                if self.checkHostSupport(url) == 1:
-                    hostName = self.getHostName(url, True)
-                    i = i + 1
-                    if resolveLink:
-                        url = self.getVideoLink(url)
-                    if isinstance(url, basestring) and url.startswith("http"):
-                        urltab.append({"name": (str(i) + ". " + hostName), "url": url})
-        return urltab
-
-    def getItemTitles(self, table):
-        out = []
-        for i in range(len(table)):
-            value = table[i]
-            out.append(value[0])
-        return out
 
     def getHostName(self, url, nameOnly=False):
         hostName = strwithmeta(url).meta.get("host_name", "")
@@ -1448,6 +1420,21 @@ def vidspDecrypt(fileStr, seed):
     return ensure_str(_vidspSwapDigits(plain.decode("latin-1")))
 
 
+def _removeOldPlaylists(prefix):
+    # local playlists of earlier titles: the tokens in them are valid for a few hours only
+    try:
+        for name in os.listdir(GetTmpDir()):
+            if name.startswith(prefix) and os.path.getmtime(GetTmpDir(name)) < time.time() - 4 * 3600:
+                rm(GetTmpDir(name))
+    except Exception:
+        printExc()
+
+
+def _resolveTimeIsUp(start, links):
+    # servers asked one after another: with links found the user does not wait for more than a minute
+    return time.time() - start > (60 if links else 120)
+
+
 class pageParser(CaptchaHelper):
     HTTP_HEADER = {"User-Agent": "Mozilla/5.0 (Windows NT 6.1; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/59.0.3071.115 Safari/537.36", "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Content-type": "application/x-www-form-urlencoded"}
     FICHIER_DOWNLOAD_NUM = 0
@@ -1457,7 +1444,6 @@ class pageParser(CaptchaHelper):
         self.captcha = captchaParser()
         self.ytParser = None
         self.bbcIE = None
-        self.sportStream365ServIP = None
         self.COOKIE_PATH = GetCookieDir("")
 
     def getPageCF(self, baseUrl, addParams={}, post_data=None):
@@ -2074,7 +2060,9 @@ class pageParser(CaptchaHelper):
         rm(COOKIE_FILE)
         params = {"header": HTTP_HEADER, "cookiefile": COOKIE_FILE, "use_cookie": True, "save_cookie": True, "load_cookie": True}
         sts, data = self.cm.getPage(baseUrl, params)
-        cUrl = self.cm.meta["url"]
+        if not sts:
+            return False
+        cUrl = self.cm.meta.get("url", baseUrl)
         errorTab = ["File Not Found", "File was deleted"]
         for errorItem in errorTab:
             if errorItem in data:
@@ -2685,7 +2673,11 @@ class pageParser(CaptchaHelper):
             tmp = self.cm.ph.getSearchGroups(data, """STREAM_PLAYER_CONFIG[^}]+?['"]video_src['"]:['"]([^"^']+?)['"]""")[0].replace(r"\/", "/")
         if tmp != "":
             tmp = codecs.decode(tmp, "rot13")
-            return getDirectM3U8Playlist(tmp, checkContent=True)
+            links = getDirectM3U8Playlist(tmp, checkContent=True)
+            if not links:
+                # the site keeps cameras listed whose stream server answers 404 (camera switched off)
+                SetIPTVPlayerLastHostError(_("The live stream is not available at the moment."))
+            return links
         return False
 
     def parserTVP(self, baseUrl):
@@ -3203,7 +3195,7 @@ class pageParser(CaptchaHelper):
                 item = item.replace("\\/", "/")
                 url = self.cm.getFullUrl(self.cm.ph.getSearchGroups(item, r"""(?:src|file)['"]?\s*[=:]\s*['"]([^"^']+?)['"]""")[0], self.cm.getBaseUrl(cUrl))
                 types = self.cm.ph.getSearchGroups(item, r"""type['"]?\s*[=:]\s*['"]([^"^']+?)['"]""")[0]
-                label = self.cm.ph.getSearchGroups(item, r"""type['"]?\s*[=:]\s*['"]([^"^']+?)['"]""")[0]
+                label = self.cm.ph.getSearchGroups(item, r"""label['"]?\s*[=:]\s*['"]([^"^']+?)['"]""")[0]
                 printDBG(url)
                 if url == "":
                     continue
@@ -4068,12 +4060,12 @@ class pageParser(CaptchaHelper):
         COOKIE_FILE = GetCookieDir("streamtape.cookie")
         httpParams = {"header": {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:139.0) Gecko/20100101 Firefox/139.0", "Accept": "*/*", "Accept-Encoding": "gzip", "Referer": baseUrl.meta.get("Referer", baseUrl)}, "use_cookie": True, "load_cookie": True, "save_cookie": True, "cookiefile": COOKIE_FILE}
         sts, data = self.cm.getPage(baseUrl, httpParams)
-        code = self.cm.meta["status_code"]
+        code = self.cm.meta.get("status_code")
         if code == 404 and httpParams["header"]["Referer"] != baseUrl:
             # 041026: a domain-locked video answers 404 "not found" to any foreign Referer
             httpParams["header"]["Referer"] = baseUrl
             sts, data = self.cm.getPage(baseUrl, httpParams)
-            code = self.cm.meta["status_code"]
+            code = self.cm.meta.get("status_code")
         if sts and code != 404:
             subTracksData = self.cm.ph.getAllItemsBeetwenMarkers(data, "<track ", ">", False, False)
             for track in subTracksData:
@@ -4145,19 +4137,23 @@ class pageParser(CaptchaHelper):
         # rpmshare.rpmstream.live/#<id> (hdmozi): the page asks api/public/resolve?file1=<id> for the player
         # url it then opens; {"ok": false, "error": "not found"} for a dead or not yet published file
         baseUrl = strwithmeta(baseUrl)
-        videoId = baseUrl.split("#", 1)[1].split("&", 1)[0] if "#" in baseUrl else ""
+        # upd 201226: the page sends the whole hash ("<id>&folder=<x>", fenixsite.rpmvid.com) and its host name
+        videoId = baseUrl.split("#", 1)[1].strip() if "#" in baseUrl else ""
         if not videoId:
             return []
         domain = urlparser.getDomain(baseUrl, False)
+        host = urlparser.getDomain(baseUrl)
         HTTP_HEADER = self.cm.getDefaultHeader()
-        HTTP_HEADER["Referer"] = domain
-        HTTP_HEADER["Accept"] = "application/json"
-        sts, data = self.cm.getPage(domain + "api/public/resolve?file1=" + videoId, {"header": HTTP_HEADER, "ignore_http_code_ranges": [(400, 599)]})
+        HTTP_HEADER.update({"Referer": domain, "Accept": "application/json", "X-Forwarded-Host": host})
+        query = urllib_urlencode({"file1": videoId, "host": host})
+        sts, data = self.cm.getPage(domain + "api/public/resolve?" + query, {"header": HTTP_HEADER, "ignore_http_code_ranges": [(400, 599)]})
         if not sts:
             return []
         url = self.cm.ph.getSearchGroups(data, r'"url"\s*:\s*"([^"]+)"')[0].replace("\\/", "/")
         if not self.cm.isValidUrl(url) or urlparser.getDomain(url) == urlparser.getDomain(baseUrl):
             printDBG("parserRPMSHARE answer [%s]" % data[:120])
+            if '"not found"' in data:
+                SetIPTVPlayerLastHostError(_("File Not Found."))
             return []
         return urlparser().getVideoLinkExt(strwithmeta(url, {"Referer": domain}))
 
@@ -4925,6 +4921,148 @@ class pageParser(CaptchaHelper):
         links = getDirectM3U8Playlist(strwithmeta(src, meta), checkExt=False, checkContent=True, sortWithMaxBitrate=99999999)
         return links or [{"name": "HLS", "url": strwithmeta(src, dict(meta, iptv_proto="m3u8"))}]
 
+    def parserSEENST(self, baseUrl):  # add 201226 (fenixsite)
+        printDBG("parserSEENST baseUrl[%s]" % baseUrl)
+        # seen.st/e/<id>: <script type="application/json" id="pl-cfg"> with "src" (signed cdn.seen.st HLS, valid 1 h,
+        # no headers needed) and "subs" [{lang, label, src}]; a set "check" (Turnstile sitekey) locks the source
+        baseUrl = strwithmeta(baseUrl)
+        fileId = ph.search(baseUrl, r"/(?:e|d|v)/([0-9a-zA-Z]+)")[0]
+        if not fileId:
+            return []
+        domain = urlparser.getDomain(baseUrl, False)
+        HTTP_HEADER = self.cm.getDefaultHeader(browser="chrome")
+        HTTP_HEADER["Referer"] = baseUrl.meta.get("Referer", domain)
+        sts, data = self.cm.getPage("%se/%s" % (domain, fileId), {"header": HTTP_HEADER})
+        if not sts:
+            return []
+        try:
+            cfg = json_loads(self.cm.ph.getSearchGroups(data, r'(?s)<script[^>]+id="pl-cfg"[^>]*>(.*?)</script>')[0] or "{}")
+        except Exception:
+            printExc()
+            cfg = {}
+        src = cfg.get("src") or ""
+        if not self.cm.isValidUrl(src):
+            SetIPTVPlayerLastHostError(_("%s cannot solve this type of captcha.") % "E2iPlayer" if cfg.get("check") else _("Video link not found."))
+            return []
+        subTracks = []
+        for sub in cfg.get("subs") or []:
+            if isinstance(sub, dict) and self.cm.isValidUrl(sub.get("src", "")):
+                lang = sub.get("lang") or langCode(sub.get("label", "")) or "und"
+                subTracks.append({"title": sub.get("label") or lang, "url": sub["src"], "lang": lang, "format": "vtt"})
+        meta = {"User-Agent": HTTP_HEADER["User-Agent"]}
+        if subTracks:
+            meta["external_sub_tracks"] = subTracks
+        links = getDirectM3U8Playlist(strwithmeta(src, meta), checkExt=False, checkContent=True, sortWithMaxBitrate=99999999)
+        return links or [{"name": "HLS", "url": strwithmeta(src, dict(meta, iptv_proto="m3u8"))}]
+
+    FILESUNNY_KEY_CHARS = (0x1D54A, 0x1D53C, 0x1D56E, 0x1D681, 0x1D53C, 0x1D683, 0x1D4DA, 0x1D4D4, 0x1D4E8, 0x1D7D9, 0x1D7DA, 0x1D7DB)
+    FILESUNNY_IV_CHARS = (0x1F510, 0x1F5DD, 0x1F511, 0x1F6AA, 0x1F6E1, 0x26A1)
+
+    def parserFILESUNNY(self, baseUrl):  # add 201226 (fenixsite)
+        printDBG("parserFILESUNNY baseUrl[%s]" % baseUrl)
+        # filesunny-play.com/<slug> (player app /assets/index-*.js): AES-128-CBC with a fixed key (hex of the code points of
+        # 12 characters, cut to 32 digits) and an iv from the hex code points of 6 characters + the hex of the host name;
+        # GET /api/stream/tracking?c=<hex(AES(slug))>&transport=body -> x-tracking / {"tracking": <hex>}, decrypted: {"stream":
+        # {"hls": master.txt (fMP4 with .woff segments), "tiktok"/"tiktok_alt": TS behind a BMP head, "direct"}}
+        baseUrl = strwithmeta(baseUrl)
+        host = urlparser.getDomain(baseUrl)
+        slug = ph.search(baseUrl, r"https?://[^/]+/(?:e/|v/)?([0-9a-zA-Z]+)/?(?:[?#]|$)")[0]
+        if not slug:
+            return []
+        key = unhexlify("".join("%x" % c for c in self.FILESUNNY_KEY_CHARS)[:32])
+        iv = unhexlify(("".join("%x" % c for c in self.FILESUNNY_IV_CHARS) + ensure_str(hexlify(ensure_binary(host))))[:32].ljust(32, "0"))
+        encrypter = pyaes.Encrypter(pyaes.AESModeOfOperationCBC(key, iv))
+        token = ensure_str(hexlify(encrypter.feed(ensure_binary(slug)) + encrypter.feed()))
+        HTTP_HEADER = self.cm.getDefaultHeader(browser="chrome")
+        HTTP_HEADER.update({"Referer": "https://%s/%s" % (host, slug), "Accept": "application/json, text/plain, */*"})
+        # the answer: 204 with the header x-tracking (20.12.), or a JSON body {"tracking": ...}
+        params = {"header": HTTP_HEADER, "collect_all_headers": True, "ignore_http_code_ranges": [(204, 204)]}
+        sts, data = self.cm.getPage("https://%s/api/stream/tracking?c=%s&transport=body" % (host, token), params)
+        if not sts:
+            return []
+        try:
+            decrypter = pyaes.Decrypter(pyaes.AESModeOfOperationCBC(key, iv))
+            tracking = (getattr(data, "meta", None) or self.cm.meta or {}).get("x-tracking") or json_loads(data)["tracking"]
+            tracking = unhexlify(tracking)
+            stream = json_loads(ensure_str(decrypter.feed(tracking) + decrypter.feed())).get("stream") or {}
+        except Exception:
+            printExc()
+            stream = {}
+        meta = {"User-Agent": HTTP_HEADER["User-Agent"], "Referer": "https://%s/" % host}
+        # the player's own order is tiktok first; "hls" has plain fMP4 data (only the names are disguised)
+        for kind in ("hls", "tiktok", "tiktok_alt"):
+            url = stream.get(kind) or ""
+            if not self.cm.isValidUrl(url):
+                continue
+            links = requireDownloaderForDisguisedHls(getDirectM3U8Playlist(strwithmeta(url, meta), checkExt=False, checkContent=True, sortWithMaxBitrate=99999999))
+            if links:
+                return links
+        direct = stream.get("direct")
+        for url in direct if isinstance(direct, list) else [direct]:
+            if isinstance(url, dict):
+                url = url.get("url") or url.get("file") or ""
+            if self.cm.isValidUrl(url or ""):
+                return [{"name": "MP4", "url": strwithmeta(url, meta)}]
+        SetIPTVPlayerLastHostError(_("Video link not found."))
+        return []
+
+    def parserWEXIOSTREAM(self, baseUrl):  # add 201226 (fenixsite)
+        printDBG("parserWEXIOSTREAM baseUrl[%s]" % baseUrl)
+        # wexiostream.com/e/<id> (Next.js player): the page (Referer = the embedding site) has "source": {"origin", "token"};
+        # POST api/media/<id>/watch-sessions -> session_id, page_view_id, embed_context_token; POST .../<session>/playback-grant
+        # (X-Embed-Context) -> hls_url. Its token runs out after 10 minutes (403 for every later segment, the web player
+        # asks a new grant): buffered, the downloader fetches the whole video at full speed before that
+        import uuid
+        baseUrl = strwithmeta(baseUrl)
+        mediaId = ph.search(baseUrl, r"/(?:e|v|embed)/([0-9a-zA-Z_-]+)")[0]
+        if not mediaId:
+            return []
+        domain = urlparser.getDomain(baseUrl, False)
+        embedUrl = "%se/%s" % (domain, mediaId)
+        referer = baseUrl.meta.get("Referer", "")
+        HTTP_HEADER = self.cm.getDefaultHeader(browser="chrome")
+        if referer:
+            HTTP_HEADER["Referer"] = referer
+        sts, data = self.cm.getPage(embedUrl, {"header": HTTP_HEADER})
+        if not sts:
+            return []
+        origin, token = ph.search(data, r'\\"source\\":\{\\"origin\\":\\"([^\\"]*)\\",\\"token\\":\\"([^\\"]+)\\"')[:2]
+        if not origin:
+            origin = referer.rstrip("/")
+        apiHeader = {"User-Agent": HTTP_HEADER["User-Agent"], "Referer": embedUrl, "Origin": domain[:-1], "Accept": "application/json",
+                     "Content-Type": "application/json", "Idempotency-Key": str(uuid.uuid4())}
+        post = {"schema_version": 1, "page_view_id": str(uuid.uuid4()), "surface": "embed", "source_origin": origin,
+                "source_kind": "entry_referrer" if token else "unknown", "entry_source_token": token}
+        sts, data = self.cm.getPage("%sapi/media/%s/watch-sessions" % (domain, mediaId), {"header": apiHeader, "raw_post_data": True}, json_dumps(post))
+        try:
+            session = json_loads(data) if sts else {}
+        except Exception:
+            printExc()
+            session = {}
+        if not session.get("playback_grant_available") or not session.get("session_id"):
+            printDBG("parserWEXIOSTREAM no grant: state[%s] reason[%s]" % (session.get("state"), session.get("reason_code")))
+            SetIPTVPlayerLastHostError(_("Video link not found."))
+            return []
+        apiHeader.update({"X-Embed-Context": session.get("embed_context_token", ""), "Idempotency-Key": str(uuid.uuid4())})
+        post = {"schema_version": 1, "page_view_id": session.get("page_view_id") or post["page_view_id"], "surface": "embed"}
+        sts, data = self.cm.getPage("%sapi/media/%s/watch-sessions/%s/playback-grant" % (domain, mediaId, session["session_id"]), {"header": apiHeader, "raw_post_data": True}, json_dumps(post))
+        try:
+            hlsUrl = json_loads(data).get("hls_url", "") if sts else ""
+        except Exception:
+            printExc()
+            hlsUrl = ""
+        if not self.cm.isValidUrl(hlsUrl):
+            SetIPTVPlayerLastHostError(_("Video link not found."))
+            return []
+        meta = {"User-Agent": HTTP_HEADER["User-Agent"]}
+        links = getDirectM3U8Playlist(strwithmeta(hlsUrl, meta), checkExt=False, checkContent=True, sortWithMaxBitrate=99999999) or \
+            [{"name": "HLS", "url": strwithmeta(hlsUrl, dict(meta, iptv_proto="m3u8"))}]
+        # its H.264 says level 6.0 (720p50): the box decoders keep the last picture, the buffering copy by ffmpeg
+        # (also without a second audio track) marks it 4.2
+        for item in links:
+            item["url"] = strwithmeta(item["url"], dict(getattr(item["url"], "meta", {}), iptv_buffering="required", iptv_use_ffmpeg=True, iptv_h264_level="4.2"))
+        return links
+
     def parserANIME4UP(self, baseUrl):  # add 111226 (anime4up's own player, host_name "anime4up" - its domain changes)
         # <player>/Anime4up-S<n>/mal/<mal id>/<episode>/sub/ (Referer: the anime site): let streamUrl = "<HLS master>?token=..";
         # const tracks = [{"file": .vtt, "srclang": .., "label": ..}]
@@ -5442,6 +5580,9 @@ class pageParser(CaptchaHelper):
         mid = midMatch.group(1)
         HTTP_HEADER = self.cm.getDefaultHeader()
         HTTP_HEADER["User-Agent"] = UA
+        # fix 251226: the api answers 403 to a page Accept header or a missing Accept-Language
+        HTTP_HEADER["Accept"] = "*/*"
+        HTTP_HEADER["Accept-Language"] = "en-US,en;q=0.9"
         HTTP_HEADER["Referer"] = ref
         HTTP_HEADER["Origin"] = ref[:-1]
 
@@ -5811,6 +5952,7 @@ class pageParser(CaptchaHelper):
         sts, playlist = self.cm.getPage("https://cdn.loadvid.com/videos/resolve-token", {"header": header, "raw_post_data": True}, json_dumps({"token": token, "hash": videoHash}))
         if not sts or "#EXTM3U" not in playlist:
             return []
+        _removeOldPlaylists("loadvid_")
         path = GetTmpDir("loadvid_%s.m3u8" % re.sub(r"[^0-9A-Za-z]", "", videoHash))
         try:
             with open(path, "w") as f:
@@ -5931,10 +6073,10 @@ class pageParser(CaptchaHelper):
             if not baseUrl.meta.get("Referer"):
                 HTTP_HEADER["Referer"] = "https://%s/" % LULU_LIVE_HOST
         if "savefiles.com/" in baseUrl or "streamhls.to/" in baseUrl:
-            # add 041026: streamhls.to is savefiles too - its /e/ page is only a click-to-play form;
-            # download links /d/<id>_n play as /<id> (only the quality suffix right after the id goes)
-            baseUrl = baseUrl.replace("/v/", "/").replace("/e/", "/")
-            baseUrl = re.sub(r"/d/([0-9a-zA-Z]+)(?:_n)?", r"/\1", baseUrl, count=1)
+            # fix 141226: streamhls.to is savefiles too - the watch page /<id> no longer carries the player and /v/<id>
+            # answers 404, so every link (/<id>, /v/, /e/, download /d/<id>_n) goes to /e/<id>, the click-to-play
+            # form that is posted below (op=embed -> /dl gives the jwplayer)
+            baseUrl = strwithmeta(re.sub(r"^(https?://[^/]+)/(?:[evd]/)?([0-9a-zA-Z]+).*", r"\1/e/\2", baseUrl, count=1), baseUrl.meta)
         if "savefiles.com/" in baseUrl or "streamhls.to/" in baseUrl or "abstream.to/" in baseUrl:
             # add 041026: these pages bind the stream token to the client IP and their CDNs (s*.savefiles.com,
             # *.streambucket.xyz) are IPv4 only - a page fetched over IPv6 gives a playlist that answers 403
@@ -6002,7 +6144,7 @@ class pageParser(CaptchaHelper):
         if "p,a,c,k,e" not in data and "mp4" not in data and "m3u8" not in data:
             src = re.search(r'(?:data-embed|iframe\s+src)="([^"]+)"', data)
             if src:
-                sts, data = self.cm.getPage(src.group(1), urlParams)
+                sts, data = self.cm.getPage(self.cm.getFullUrl(src.group(1), self.cm.meta.get("url", baseUrl)), urlParams)
                 if not sts:
                     return []
             elif "<form" in data:
@@ -6497,6 +6639,8 @@ class pageParser(CaptchaHelper):
             return url if not tk or re.search(r"[?&]token=", url) else url + ("&" if "?" in url else "?") + "token=" + tk
 
         def getTokenHLS(url, params):
+            # update 221226: /plp/<id> is the same playlist, its segments have a JPEG of 35-300 KB in front of the TS
+            # data, cut off by hlsdl 0.44
             # fix 201126: <cdn>/pl/<id>?token= (no .m3u8) is an HLS master playlist whose variant playlists and
             # segments (/content/.../page-N.html, TS) are relative links without the token; the CDN answers every
             # request without ?token= or without the player host's Referer / Origin with a Cloudflare 403 page
@@ -6527,13 +6671,7 @@ class pageParser(CaptchaHelper):
             elif "#EXTINF" in data:
                 variants.append((0, 0, masterUrl))
             variants.sort(reverse=True)
-            # local playlists of earlier titles: the tokens are valid for 4 h only
-            try:
-                for name in os.listdir(GetTmpDir()):
-                    if name.startswith("vidsrc_") and name.endswith(".m3u8") and os.path.getmtime(GetTmpDir(name)) < time.time() - 4 * 3600:
-                        rm(GetTmpDir(name))
-            except Exception:
-                printExc()
+            _removeOldPlaylists("vidsrc_")
             fileId = re.sub(r"[^0-9A-Za-z]", "", masterUrl.split("?")[0])[-16:]
             links = []
             for num, (height, bitrate, variantUrl) in enumerate(variants):
@@ -6612,7 +6750,7 @@ class pageParser(CaptchaHelper):
                     if sts:
                         urltab.extend(links)
                         break  # the urls are mirrors of the same file; one working master is enough
-                elif re.search(r"https?://[^/]+/pl/", surl):
+                elif re.search(r"https?://[^/]+/plp?/", surl):
                     sts, links = getPage6(surl, {"token": tk, "meta": meta}, getTokenHLS)
                     if sts:
                         urltab.extend(links)
@@ -6648,9 +6786,12 @@ class pageParser(CaptchaHelper):
             return []
         up = urlparser()
         urltab = []
+        start = time.time()
         for embed in embeds:
             if up.checkHostSupport(embed) != 1:
                 continue
+            if _resolveTimeIsUp(start, urltab):
+                break
             hoster = up.getHostName(embed, True)
             for item in up.getVideoLinkExt(strwithmeta(embed, {"Referer": MC_URL})):
                 item["name"] = "%s %s" % (hoster, item.get("name", ""))
@@ -7873,9 +8014,16 @@ class pageParser(CaptchaHelper):
                 qualities = json_loads(qualities)
             except Exception:
                 qualities = []
+        audioTracks = asset.get("audioTracks") or []
+        if not isinstance(audioTracks, list):
+            try:
+                audioTracks = json_loads(audioTracks)
+            except Exception:
+                audioTracks = []
         audioUrl = ""
-        for idx, track in enumerate(asset.get("audioTracks") or [{}]):
-            url = "%saudio_%s_%d/index.m3u8" % (hlsBase, track.get("lang") or "und", idx)
+        for idx, track in enumerate(audioTracks if isinstance(audioTracks, list) and audioTracks else [{}]):
+            lang = track.get("lang") if isinstance(track, dict) else ""
+            url = "%saudio_%s_%d/index.m3u8" % (hlsBase, lang or "und", idx)
             sts, data = self.cm.getPage(url, {"header": streamHeader})
             if sts and "#EXTINF" in data:
                 audioUrl = url
@@ -8326,7 +8474,10 @@ class pageParser(CaptchaHelper):
         key, servers, _spark = playerConfig(spark, spark + path[3:])
         urltab = []
         if key:
+            start = time.time()
             for server, label in servers:
+                if _resolveTimeIsUp(start, urltab):
+                    break
                 urltab.extend(vidora(spark, key, "?source=" + server, "VidSpark " + label))
         return urltab
 
@@ -8483,6 +8634,10 @@ class pageParser(CaptchaHelper):
             apiUrl += "?_n=" + ensure_str(base64.urlsafe_b64encode(os.urandom(16))).rstrip("=")
             sts, data = self.cm.getPage(apiUrl, {"header": dict(HTTP_HEADER), "timeout": 10})
             if not sts:
+                # one API host for all servers: no HTTP answer at all -> the others would run into the timeout too
+                if not self.cm.meta.get("status_code"):
+                    printDBG("parserVIDNEST %s: API host does not answer - other servers skipped" % server)
+                    break
                 continue
             try:
                 root = json_loads(data)
@@ -8534,6 +8689,7 @@ class pageParser(CaptchaHelper):
                 return False
         except Exception:
             printExc()
+            return False
         return True
 
     def parserPEACHIFY(self, baseUrl):  # add 250826 / upd 091026 - decrypted on the box (no enc-dec.app any more)
@@ -9319,6 +9475,47 @@ class pageParser(CaptchaHelper):
             urltab.append({"name": "vids.st", "url": url, "need_resolve": 0})
         return urltab
 
+    def _peestreamKeyExchange(self, page, msgId, userAgent):
+        # the AES key of the PeeStream player (add 201226): POST {m, k: KART, p: our P-256 public key} to /kx (peestream.com,
+        # then the player's own domain), the answer {s: server key, i: iv, c: wrapped key}; ECDH -> HKDF-SHA256 (salt =
+        # NONCE, info "pp-kx-v1|<msg>") -> AES-256-GCM, which unwraps the 16 byte AES-128 key. Pure Python: one
+        # point multiplication, no "cryptography" needed
+        import hmac
+        from Plugins.Extensions.IPTVPlayer.libs.ecdsa.ecdh import ECDH
+        card = self.cm.ph.getSearchGroups(page, r'''KART\s*=\s*["']([^"']+)["']''')[0]
+        nonce = self.cm.ph.getSearchGroups(page, r'''NONCE\s*=\s*["']([0-9a-fA-F]+)["']''')[0]
+        if not card or not nonce:
+            printDBG("parserPEESTREAM no key exchange card on the page")
+            return b""
+        try:
+            ecdh = ECDH(curve=ECDSA_NIST256p)
+            ecdh.generate_private_key()
+            pub = base64.b64encode(ecdh.get_public_key().to_string("uncompressed"))
+        except Exception:
+            printExc()
+            return b""
+        info = ensure_binary("pp-kx-v1|%s" % msgId)
+        header = {"User-Agent": userAgent, "Accept": "*/*", "Content-Type": "text/plain", "Origin": "https://peeplayer.com", "Referer": "https://peeplayer.com/"}
+        for host in ("https://peestream.com", "https://peeplayer.com"):
+            sts, data = self.cm.getPage(host + "/kx", {"header": header, "raw_post_data": True}, json_dumps({"m": str(msgId), "k": card, "p": ensure_str(pub)}))
+            if not sts:
+                continue
+            try:
+                ret = json_loads(data)
+                ecdh.load_received_public_key_bytes(base64.b64decode(ret["s"]))
+                secret = ecdh.generate_sharedsecret_bytes()
+                prk = hmac.new(unhexlify(nonce), secret, sha256).digest()
+                wrapKey = hmac.new(prk, info + b"\x01", sha256).digest()
+                key = python_aesgcm.new(wrapKey).open(base64.b64decode(ret["i"]), base64.b64decode(ret["c"]), info)
+            except Exception:
+                printExc()
+                continue
+            if key and len(key) == 16:
+                printDBG("parserPEESTREAM key by key exchange [%s]" % host)
+                return bytes(key)
+            printDBG("parserPEESTREAM key exchange [%s]: no key" % host)
+        return b""
+
     def parserPEESTREAM(self, baseUrl):  # add 161126 - peeplayer.com / peestream.com (premiumsmart.eu "PeeStream" mirror)
         printDBG("parserPEESTREAM baseUrl[%s]" % baseUrl)
         # fix 281126: the Chromecast master (/m/<MSG_ID>/master.m3u8) answers "forbidden" for every client. The
@@ -9329,12 +9526,17 @@ class pageParser(CaptchaHelper):
         # are written here as local files, the key too (ffmpeg's user agent gets 403 for it). Video (6 s
         # segments) and audio (64 s segments) are joined by ffmpeg (merge://): hlsdl pairs one audio segment
         # with each video segment, the sound ran minutes ahead of the picture.
-        mediaId = self.cm.ph.getSearchGroups(baseUrl, r"(?://|\.)(?:peestream|peeplayer)\.com/(?:v|e)/([0-9a-zA-Z]+)")[0]
-        if not mediaId:
-            return []
         mainUrl = "https://peeplayer.com"
         HTTP_HEADER = self.cm.getDefaultHeader(browser="chrome")
         HTTP_HEADER["Referer"] = mainUrl + "/"
+        mediaId = self.cm.ph.getSearchGroups(baseUrl, r"(?://|\.)(?:peestream|peeplayer)\.com/(?:v|e)/([0-9a-zA-Z]+)")[0]
+        listId = self.cm.ph.getSearchGroups(baseUrl, r"(?://|\.)(?:peestream|peeplayer)\.com/ef/([0-9a-zA-Z]+)")[0]
+        if not mediaId and listId:
+            # fix 201226: /ef/<list> (fenixsite) redirects to the first video, /e/<id>?list=<list>
+            sts, data = self.cm.getPage("%s/ef/%s" % (mainUrl, listId), {"header": HTTP_HEADER, "max_data_size": 0})
+            mediaId = self.cm.ph.getSearchGroups(self.cm.meta.get("url", ""), r"/(?:v|e)/([0-9a-zA-Z]+)")[0]
+        if not mediaId:
+            return []
         sts, data = self.cm.getPage("%s/e/%s" % (mainUrl, mediaId), {"header": HTTP_HEADER})
         if not sts:
             return []
@@ -9369,15 +9571,17 @@ class pageParser(CaptchaHelper):
         strimBase = pageBase(pageVar("STRIM_BASE")) or mainUrl
         keyHeader = {"User-Agent": HTTP_HEADER["User-Agent"], "Accept": "*/*", "Referer": "%s/e/%s" % (mainUrl, mediaId),
                      "Origin": mainUrl, "X-XS-P": "1", "X-Strim-Token": token}
-        sts, resp = self.cm.getPage("%s/k/%s?t=%s" % (mainUrl, msgId, urllib_quote(token, safe="")), {"header": keyHeader, "return_data": False})
-        key = b""
-        if sts and hasattr(resp, "read"):
-            try:
-                key = resp.read()
-            finally:
-                resp.close()
-        elif sts and isinstance(resp, bytes):
-            key = resp
+        # fix 201226: the plain key (/k/) answers 403 now, the player takes it by ECDH from /kx; /k/ is its fallback
+        key = self._peestreamKeyExchange(data, msgId, HTTP_HEADER["User-Agent"])
+        if not key:
+            sts, resp = self.cm.getPage("%s/k/%s?t=%s" % (mainUrl, msgId, urllib_quote(token, safe="")), {"header": keyHeader, "return_data": False})
+            if sts and hasattr(resp, "read"):
+                try:
+                    key = resp.read()
+                finally:
+                    resp.close()
+            elif sts and isinstance(resp, bytes):
+                key = resp
         if len(key) != 16:
             printDBG("parserPEESTREAM no AES key (%d bytes)" % len(key))
             return []
@@ -9392,6 +9596,7 @@ class pageParser(CaptchaHelper):
                 printExc()
                 return ""
 
+        _removeOldPlaylists("peestream_")
         keyPath = writeFile("key", key)
         if not keyPath:
             return []

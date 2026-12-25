@@ -22,7 +22,7 @@ from Plugins.Extensions.IPTVPlayer.components.iptvplayerinit import TranslateTXT
 
 from Plugins.Extensions.IPTVPlayer.iptvdm.iptvdh import DMHelper, DMItemBase
 from Plugins.Extensions.IPTVPlayer.iptvdm.iptvlist import IPTVDownloadManagerList
-from Plugins.Extensions.IPTVPlayer.iptvdm.downloaderhelpers import shellQuote
+from Plugins.Extensions.IPTVPlayer.iptvdm.downloaderhelpers import isTempDownloadName, removeDownloadFiles, shellQuote
 ###################################################
 from Plugins.Extensions.IPTVPlayer.p2p3.manipulateStrings import ensure_str
 from Plugins.Extensions.IPTVPlayer.components import minitv
@@ -31,6 +31,7 @@ from Plugins.Extensions.IPTVPlayer.components import minitv
 ###################################################
 from Screens.Screen import Screen
 from Screens.ChoiceBox import ChoiceBox
+from Tools.BoundFunction import boundFunction
 from enigma import getDesktop, eTimer, eConsoleAppContainer
 from Components.config import config
 from Components.ActionMap import ActionMap, HelpableActionMap
@@ -38,7 +39,7 @@ from Components.Label import Label
 from Components.Sources.StaticText import StaticText
 from Components.config import config
 
-from os import chmod as os_chmod, path as os_path, remove as os_remove
+from os import chmod as os_chmod, path as os_path
 from glob import glob
 ###################################################
 
@@ -239,7 +240,7 @@ class IPTVDMWidget(Screen):
         # used to be mapped onto the video with its base name, a second / third "x.mkv" row - lsdir lists the
         # video itself anyway (1:1 python3)
         fileName = ensure_str(fileName).strip()
-        if fileName.startswith('.'):
+        if fileName.startswith('.') or isTempDownloadName(fileName):
             return None
 
         fullPath = os_path.join(config.plugins.iptvplayer.NaszaSciezka.value, fileName)
@@ -255,24 +256,6 @@ class IPTVDMWidget(Screen):
         for ext in self.VIDEO_FILE_EXTENSIONS:
             candidates.append(baseName + ext)
         return candidates
-
-    def _removeRelatedFiles(self, fileName):
-        removed = False
-        baseName = os_path.splitext(fileName)[0]
-        candidates = [fileName]
-        for ext in ['.mp4', '.mkv', '.flv', '.avi', '.ts', '.mov', '.wmv', '.aac', '.txt', '.jpg', '.jpeg']:
-            candidate = baseName + ext
-            if candidate not in candidates:
-                candidates.append(candidate)
-        for candidate in candidates:
-            try:
-                if os_path.exists(candidate):
-                    os_remove(candidate)
-                    removed = True
-                    printDBG('IPTVDMWidget._removeRelatedFiles removed [%s]' % candidate)
-            except Exception:
-                printExc()
-        return removed
 
     def _getExistingFilePath(self, fileName):
         fileName = ensure_str(fileName).replace('//', '/')
@@ -396,6 +379,11 @@ class IPTVDMWidget(Screen):
         if self.iptvclosing:
             return
 
+        item = self.getSelItem()
+        if item is not None:
+            self.session.openWithCallback(boundFunction(self.makeActionOnDownloadItem, self._itemKey(item)), ChoiceBox, title=_("Select action"), list=self._itemActionOptions(item))
+
+    def _itemActionOptions(self, item):
         # wszystkie dostepne opcje
         play = []
         play.append((_('Play with [%s] player') % GetMoviePlayer(True, False).getText(), 'play', GetMoviePlayer(True, False).value))
@@ -409,23 +397,24 @@ class IPTVDMWidget(Screen):
         move = ((_('Promote item'), 'move'),)
 
         options = []
-        item = self.getSelItem()
         if item != None:
+            ownsFile = self.localMode or self.DM.ownsFile(item)
             if self.localMode:
                 options.extend(play)
                 options.extend(remove)
             elif DMHelper.STS.DOWNLOADED == item.status:
                 options.extend(play)
-                options.extend(remove)
+                options.extend(remove if ownsFile else delet)
                 options.extend(retry)
             elif DMHelper.STS.INTERRUPTED == item.status:
-                options.extend(play)
+                if ownsFile:
+                    options.extend(play)
                 # hlsdl can continue when the interrupted run left its resume sidecar and the installed
                 # hlsdl knows -R. The other downloaders start over.
-                if self._canContinueHlsdl(item):
+                if ownsFile and self._canContinueHlsdl(item):
                     options.extend(cont)
                 options.extend(retry)
-                options.extend(remove)
+                options.extend(remove if ownsFile else delet)
             elif DMHelper.STS.DOWNLOADING == item.status:
                 options.extend(play)
                 options.extend(stop)
@@ -434,11 +423,8 @@ class IPTVDMWidget(Screen):
                 options.extend(delet)
             elif DMHelper.STS.ERROR == item.status:
                 options.extend(retry)
-                options.extend(remove)
-
-            self.session.openWithCallback(self.makeActionOnDownloadItem, ChoiceBox, title=_("Select action"), list=options)
-
-        return
+                options.extend(remove if ownsFile else delet)
+        return options
 
     def _canContinueHlsdl(self, item):
         # an interrupted hlsdl download can be continued when its run left the resume sidecar and
@@ -449,10 +435,32 @@ class IPTVDMWidget(Screen):
             printExc()
             return False
 
-    def makeActionOnDownloadItem(self, ret):
-        item = self.getSelItem()
-        if None != ret and None != item:
-            playFileName = self._getExistingFilePath(item.fileName)
+    def _itemKey(self, item):
+        # what names a row while a popup is open: the list goes on changing behind it (Archive rows have no
+        # downloadIdx, there it is the file)
+        return ('file', item.fileName) if self.localMode else ('idx', item.downloadIdx)
+
+    def _findItem(self, itemKey):
+        # the item of _itemKey() as it is now, None when it is gone
+        kind, value = itemKey
+        if kind == 'idx':
+            return self.DM.getItem(value)
+        for item in self.localFiles:
+            if item.fileName == value:
+                return item
+        return None
+
+    def makeActionOnDownloadItem(self, itemKey, ret=None):
+        if self.iptvclosing or ret is None:
+            return
+        item = self._findItem(itemKey)
+        if item is None or not any(opt[1] == ret[1] for opt in self._itemActionOptions(item)):
+            # it ended, started or was removed while the popup was open
+            printDBG("makeActionOnDownloadItem: the row has changed meanwhile, nothing done")
+            self.reloadList(True)
+            return
+        if None != item:
+            playFileName = self._getExistingFilePath(item.fileName) if ret[1] == "play" else item.fileName
             printDBG("makeActionOnDownloadItem " + ret[1] + (" for downloadIdx[%d]" % item.downloadIdx))
             if playFileName != item.fileName:
                 printDBG("makeActionOnDownloadItem substitute fileName [%s] -> [%s]" % (item.fileName, playFileName))
@@ -495,9 +503,11 @@ class IPTVDMWidget(Screen):
             elif self.localMode:
                 if ret[1] == "remove":
                     try:
-                        self._removeRelatedFiles(playFileName)
+                        if not self.DM.isFileOfItem(item.fileName):
+                            # (else a download has written the file since the Archive was read: it belongs to the list)
+                            removeDownloadFiles(item.fileName)
                         for idx in range(len(self.localFiles)):
-                            if playFileName == self.localFiles[idx].fileName or item.fileName == self.localFiles[idx].fileName:
+                            if item.fileName == self.localFiles[idx].fileName:
                                 del self.localFiles[idx]
                                 break
                         self.reloadList(True)
@@ -510,12 +520,7 @@ class IPTVDMWidget(Screen):
             elif ret[1] == "stop":
                 self.DM.stopDownloadItem(item.downloadIdx)
             elif ret[1] == "remove":
-                try:
-                    self._removeRelatedFiles(playFileName)
-                    if playFileName != item.fileName:
-                        self._removeRelatedFiles(item.fileName)
-                except Exception:
-                    printExc()
+                # the download manager keeps off files that are not the item's own
                 self.DM.removeDownloadItem(item.downloadIdx)
             elif ret[1] == "delet":
                 self.DM.deleteDownloadItem(item.downloadIdx)

@@ -200,6 +200,9 @@ fi
 IPTVSUBPARSER="$TARGET_PATH/IPTVPlayer/libs/iptvsubparser"
 SUBPARSER_BACKUP="$TMP/_subparser.so"
 rm -f "$SUBPARSER_BACKUP"
+E2IPYCURL="$TARGET_PATH/IPTVPlayer/libs/e2ipycurl"
+PYCURL_BACKUP="$TMP/_e2ipycurl.so"
+rm -f "$PYCURL_BACKUP"
 
 # Delete an already installed E2iPlayer, If BACKUP=yes is set in line 19, a Backup (*.tar.gz) of the
 # already installed E2iPlayer is first created and stored in the Directory (Variable E2IPLAYER_BACKUP_DIR).
@@ -220,6 +223,10 @@ if [ -d $TARGET_PATH/IPTVPlayer ] ; then
 	# keep the native subtitles parser (_subparser.so), it is not part of the source archive
 	if [ -e "$IPTVSUBPARSER/_subparser.so" ] ; then
 		$NICE $NICE_ARGS cp -f "$IPTVSUBPARSER/_subparser.so" "$SUBPARSER_BACKUP"
+	fi
+	# the same for the pycurl of the setup (Python 2.7)
+	if [ -e "$E2IPYCURL/pycurl.so" ] ; then
+		$NICE $NICE_ARGS cp -f "$E2IPYCURL/pycurl.so" "$PYCURL_BACKUP"
 	fi
 
 	echo -e "\n\nDelete the already installed E2iPlayer in;\n$TARGET_PATH/IPTVPlayer ..."
@@ -242,6 +249,10 @@ fi
 if [ -e "$SUBPARSER_BACKUP" -a ! -e "$IPTVSUBPARSER/_subparser.so" ] ; then
 	mkdir -p "$IPTVSUBPARSER"
 	$NICE $NICE_ARGS cp -f "$SUBPARSER_BACKUP" "$IPTVSUBPARSER/_subparser.so"
+fi
+if [ -e "$PYCURL_BACKUP" -a ! -e "$E2IPYCURL/pycurl.so" ] ; then
+	mkdir -p "$E2IPYCURL"
+	$NICE $NICE_ARGS cp -f "$PYCURL_BACKUP" "$E2IPYCURL/pycurl.so"
 fi
 
 # Set link duktape, only if duk (duktape binary) exists in /usr/bin and not in the .../IPTVPlayer/bin directory, link it there.
@@ -285,7 +296,7 @@ echo -e "\nE2iPlayer installed/updated successfully. -> $ENDDATE\n"
 
 # Delete the remains.
 echo -e "\nDelete remains (*.tar.gz and Directory e2iplayer-* and more) ...\n"
-$NICE $NICE_ARGS rm -rf $TMP/e2iplayer-* $TMP/python*.gz $TMP/master.* $TMP/iptv-host-xxx* $TMP/opkg-* "$SUBPARSER_BACKUP"
+$NICE $NICE_ARGS rm -rf $TMP/e2iplayer-* $TMP/python*.gz $TMP/master.* $TMP/iptv-host-xxx* $TMP/opkg-* "$SUBPARSER_BACKUP" "$PYCURL_BACKUP"
 rmdir $WORKDIR/tmp 2> /dev/null
 
 

@@ -62,6 +62,8 @@ class IPTVFavouritesAddNewGroupWidget(Screen):
             return False, _("Name is not valid.\nPlease remove special characters.")
         else:
             group_id = text.lower()
+            if self.favourites.isReservedGroupId(group_id):
+                return False, self.favourites.getReservedGroupError(text)
             idx = self.favourites._getGroupIdx(group_id)
             if -1 != idx:
                 return False, _("Group \"%s\" already exists.") % group_id
@@ -333,9 +335,8 @@ class IPTVFavouritesMainWidget(Screen):
         lcdSetInfo(self, text=lcdListText(self["list"]))
 
     def keyExit(self):
+        self._endReordering()
         if ":groups:" == self.menu:
-            if self.duringMoving:
-                self._changeMode()
             if self.modified:
                 self.askForSave()
             else:
@@ -375,6 +376,9 @@ class IPTVFavouritesMainWidget(Screen):
         if ":groups:" == self.menu:
             sel = self.getSelectedItem()
             if None == sel:
+                return
+            # a group whose file is broken: the reason is shown, the list of groups stays
+            if not self.loadGroupItems(sel.privateData):
                 return
 
             self.menu = sel.privateData
@@ -559,6 +563,12 @@ class IPTVFavouritesMainWidget(Screen):
     def _itemCloned(self, ret):
         if ret:
             self.modified = True
+
+    def _endReordering(self):
+        self.reorderingMode = False
+        self["label_yellow"].setText(self.IDS_ENABLE_REORDERING)
+        if self.duringMoving:
+            self._changeMode()
 
     def _changeMode(self):
             if not self.duringMoving:

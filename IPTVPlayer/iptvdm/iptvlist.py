@@ -171,8 +171,12 @@ class IPTVDownloadManagerList(IPTVListComponentBase):
         elif DMHelper.STS.INTERRUPTED == item.status:
             status += _("ABORTED")
             info = info1
+            if getattr(item, 'errorReason', ''):
+                info += ", " + _guiStr(item.errorReason)
         elif DMHelper.STS.ERROR == item.status:
             status += _("DOWNLOAD ERROR")
+            # why it could not be started or failed
+            info = getattr(item, 'errorReason', '')
 
         status = _guiStr(status)
         info = _guiStr(info)

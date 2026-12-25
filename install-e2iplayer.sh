@@ -103,6 +103,11 @@ iptvsubparser="$target_path/IPTVPlayer/libs/iptvsubparser"
 subparser_backup="$tmp/_subparser.so"
 rm -f "$subparser_backup"
 [ -e "$iptvsubparser/_subparser.so" ] && cp -f "$iptvsubparser/_subparser.so" "$subparser_backup"
+# the same for the pycurl of the setup (Python 2.7)
+e2ipycurl="$target_path/IPTVPlayer/libs/e2ipycurl"
+pycurl_backup="$tmp/_e2ipycurl.so"
+rm -f "$pycurl_backup"
+[ -e "$e2ipycurl/pycurl.so" ] && cp -f "$e2ipycurl/pycurl.so" "$pycurl_backup"
 
 # Delete any existing E2iPlayer.
 if [ -e $target_path/IPTVPlayer ] ; then
@@ -123,6 +128,10 @@ fi
 if [ -e "$subparser_backup" -a ! -e "$iptvsubparser/_subparser.so" ] ; then
 	mkdir -p "$iptvsubparser"
 	cp -f "$subparser_backup" "$iptvsubparser/_subparser.so"
+fi
+if [ -e "$pycurl_backup" -a ! -e "$e2ipycurl/pycurl.so" ] ; then
+	mkdir -p "$e2ipycurl"
+	cp -f "$pycurl_backup" "$e2ipycurl/pycurl.so"
 fi
 
 # Try to reinstall dependent packages from the feed, otherwise the missing packages will be installed when you start E2iPlayer for the first time.
@@ -174,7 +183,7 @@ fi
 # E2iPlayer Installation/Update success Message, and delete remains.
 enddate="$(date +%a.%d.%b.%Y-%H:%M:%S)"
 echo -e "\n\nE2iPlayer installed/updated successfully. -> $enddate\n"
-rm -rf $tmp/e2iplayer-* $tmp/iptv-host-xxx* $tmp/xxx.tar.gz "$subparser_backup"
+rm -rf $tmp/e2iplayer-* $tmp/iptv-host-xxx* $tmp/xxx.tar.gz "$subparser_backup" "$pycurl_backup"
 rmdir $workdir/tmp 2> /dev/null
 echo -e "\n\n! ! ! END -> Enigma2 GUI restart needed, either immediately or later ! ! !\n\n"
 sync

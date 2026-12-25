@@ -179,7 +179,9 @@ class E2iPlayerBufferingWidget(Screen):
         self.clouldBeMP4 = False
         self.isMOOVAtomAtTheBeginning = None
         self.checkMOOVAtom = True
-        self.maxMOOVAtomSize = 10 * 1024 * 1024 # 10 MB max moov atom size
+        self.maxMOOVAtomSize = 10 * 1024 * 1024  # smaller files are not checked
+        # what is downloaded separately at most: about 4 MB for a film of 2 hours, more behind mdat is media data
+        self.maxMOOVTailSize = 64 * 1024 * 1024
         self.moovAtomOffset = 0
         self.moovAtomSize = 0
 
@@ -214,6 +216,9 @@ class E2iPlayerBufferingWidget(Screen):
             self.session.openWithCallback(self.iptvDoClose, MessageBox, _("Downloading can not be started.\n The address ('%r') is incorrect.") % self.url, type=MessageBox.TYPE_ERROR, timeout=10)
 
     def _startDownloader(self, sts, reason):
+        if not self.downloader:
+            printDBG("_startDownloader: closed while the tool was checked")
+            return
         if sts:
             url, downloaderParams = DMHelper.getDownloaderParamFromUrl(self.url)
             if url.split('?', 1)[0].lower().endswith('.mp4'):
@@ -300,6 +305,8 @@ class E2iPlayerBufferingWidget(Screen):
                 # for live streams we will remove old buffer and start downloader once again
                 self._stats('downloaderRestart')
                 self.lastSize = 0
+                # a position in the old buffer, the player would jump there in the new one
+                self.lastPosition = None
                 self.onEnd()
                 self.onStart()
 
@@ -423,6 +430,52 @@ class E2iPlayerBufferingWidget(Screen):
         else:
             self['rec_button'].hide()
 
+    def _locateMOOVAtom(self, localSize, remoteSize):
+        # check moov atom position
+        # if it is located at the begining of MP4 file
+        # it should be just after ftyp atom
+        with open(self.filePath, "rb") as f:
+            currOffset = 0
+            while currOffset < localSize:
+                sizeBytes = f.read(4)
+                rawType = f.read(4)
+                if len(sizeBytes) < 4 or len(rawType) < 4:
+                    # end of file / short read
+                    break
+                rawSize = ReadUint32(sizeBytes, False)
+                if rawSize == 1:
+                    # a 64-bit size behind the type (files over 4 GB)
+                    sizeBytes = f.read(8)
+                    if len(sizeBytes) < 8:
+                        break
+                    rawSize = ReadUint32(sizeBytes[:4], False) << 32 | ReadUint32(sizeBytes[4:], False)
+                elif rawSize == 0:
+                    # up to the end of the file
+                    rawSize = remoteSize - currOffset
+                printDBG(">> rawType [%s]" % rawType)
+                printDBG(">> rawSize [%d]" % rawSize)
+                if currOffset == 0 and rawType != b"ftyp":
+                    # this does not looks like MP4 file
+                    break
+                if rawType == b"moov":
+                    self.moovAtomOffset = currOffset
+                    self.moovAtomSize = rawSize
+                    self.isMOOVAtomAtTheBeginning = True
+                    break
+                if rawType == b"mdat":
+                    # we are not sure if after mdat will be moov atom but
+                    # if there is not too much behind it (maxMOOVTailSize)
+                    # we will download it
+                    self.moovAtomOffset = currOffset + rawSize
+                    self.moovAtomSize = remoteSize - self.moovAtomOffset
+                    self.isMOOVAtomAtTheBeginning = False
+                    break
+                if rawSize <= 0:
+                    # non-advancing atom - bail instead of spinning
+                    break
+                currOffset += rawSize
+                f.seek(currOffset, 0)
+
     def updateDisplay(self):
         printDBG("updateDisplay")
         if self.inMoviePlayer:
@@ -447,36 +500,8 @@ class E2iPlayerBufferingWidget(Screen):
                self.downloader.getName() == "wget" and \
                (self.clouldBeMP4 or (None != self.downloader.getMimeType() and
                'mp4' in self.downloader.getMimeType())):
-                # check moov atom position
-                # if it is located at the begining of MP4 file
-                # it should be just after ftyp atom
                 try:
-                    f = open(self.filePath, "rb")
-                    currOffset = 0
-                    while currOffset < localSize:
-                        rawSize = ReadUint32(f.read(4), False)
-                        rawType = f.read(4)
-                        printDBG(">> rawType [%s]" % rawType)
-                        printDBG(">> rawSize [%d]" % rawSize)
-                        if currOffset == 0 and rawType != "ftyp":
-                            # this does not looks like MP4 file
-                            break
-                        else:
-                            if rawType == "moov":
-                                self.moovAtomOffset = currOffset
-                                self.moovAtomSize = rawSize
-                                self.isMOOVAtomAtTheBeginning = True
-                                break
-                            elif rawType == "mdat":
-                                # we are not sure if after mdat will be moov atom but
-                                # if this will be max last 10MB of file then
-                                # we will download it
-                                self.moovAtomOffset = currOffset + rawSize
-                                self.moovAtomSize = remoteSize - self.moovAtomOffset
-                                self.isMOOVAtomAtTheBeginning = False
-                                break
-                            currOffset += rawSize
-                        f.seek(currOffset, 0)
+                    self._locateMOOVAtom(localSize, remoteSize)
                     printDBG(">> moovAtomOffset[%d]" % self.moovAtomOffset)
                     printDBG(">> moovAtomSize[%d]" % self.moovAtomSize)
                 except Exception:
@@ -556,7 +581,8 @@ class E2iPlayerBufferingWidget(Screen):
             handled = True
         elif self.isMOOVAtomAtTheBeginning == False and self.moovAtomStatus not in [self.MOOV_STS.WAITING, self.MOOV_STS.ERROR, self.MOOV_STS.DOWNLOADED]:
             # At now only exteplayer3 is able to use moov atom in separate file
-            if self.activMoviePlayer == 'exteplayer' and self.moovAtomStatus == self.MOOV_STS.UNKNOWN:
+            loadable = 0 < self.moovAtomSize <= self.maxMOOVTailSize
+            if self.activMoviePlayer == 'exteplayer' and self.moovAtomStatus == self.MOOV_STS.UNKNOWN and loadable:
                 url, downloaderParams = DMHelper.getDownloaderParamFromUrl(self.url)
                 downloaderParams['start_pos'] = self.moovAtomOffset
                 self.moovAtomDownloader = DownloaderCreator(self.url)
@@ -584,7 +610,7 @@ class E2iPlayerBufferingWidget(Screen):
             if self.moovAtomStatus in [self.MOOV_STS.UNKNOWN, self.MOOV_STS.ERROR]:
                 printDBG(">> [%s] [%s]" % (self.activMoviePlayer, self.moovAtomStatus))
                 msg = [_("Whole file must be downloaded to start playback!")]
-                if self.moovAtomStatus == self.MOOV_STS.UNKNOWN and self.activMoviePlayer != 'exteplayer':
+                if self.moovAtomStatus == self.MOOV_STS.UNKNOWN and self.activMoviePlayer != 'exteplayer' and loadable:
                     msg.append(_("You can use external eplayer to start playback faster."))
                 self["addinfo"].setText('\n'.join(msg))
                 self.moovAtomStatus = self.MOOV_STS.WAITING

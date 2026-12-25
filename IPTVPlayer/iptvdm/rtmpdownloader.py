@@ -13,6 +13,7 @@ from Plugins.Extensions.IPTVPlayer.tools.iptvtypes import enum
 from Plugins.Extensions.IPTVPlayer.iptvdm.basedownloader import BaseDownloader
 from Plugins.Extensions.IPTVPlayer.iptvdm.iptvdh import DMHelper
 from Plugins.Extensions.IPTVPlayer.iptvdm.downloaderhelpers import shellQuote, shellSingleQuote
+from Plugins.Extensions.IPTVPlayer.libs.pCommon import maskSecrets
 ###################################################
 
 ###################################################
@@ -20,9 +21,7 @@ from Plugins.Extensions.IPTVPlayer.iptvdm.downloaderhelpers import shellQuote, s
 ###################################################
 from Tools.BoundFunction import boundFunction
 from enigma import eConsoleAppContainer
-from time import sleep
 import re
-import datetime
 ###################################################
 
 ###################################################
@@ -71,7 +70,6 @@ class RtmpDownloader(BaseDownloader):
 
     def _getCMD(self, url):
         paramsL = ['help', 'url', 'rtmp', 'host', 'port', 'socks', 'protocol', 'playpath', 'playlist', 'swfUrl', 'tcUrl', 'pageUrl', 'app', 'swfhash', 'swfsize', 'swfVfy', 'swfAge', 'auth', 'conn', 'flashVer', 'live', 'subscribe', 'realtime', 'flv', 'resume', 'timeout', 'start', 'stop', 'token', 'jtv', 'weeb', 'hashes', 'buffer', 'skip', 'quiet', 'verbose', 'debug']
-        paramsS = ['h', 'i', 'r', 'n', 'c', 'S', 'l', 'y', 'Y', 's', 't', 'p', 'a', 'w', 'x', 'W', 'X', 'u', 'C', 'f', 'v', 'd', 'R', 'o', 'e', 'e', 'A', 'B', 'T', 'j', 'J', '#', 'b', 'k', 'q', 'V', 'z']
         paramsRequireValue = ['pageUrl']
 
         url = 'rtmp ' + url
@@ -157,7 +155,7 @@ class RtmpDownloader(BaseDownloader):
                     continue
                 rtmpdump_url += ' --' + item
         cmd = DMHelper.GET_RTMPDUMP_PATH() + " " + rtmpdump_url + ' --realtime -o "' + shellQuote(self.filePath) + '" > /dev/null 2>&1'
-        printDBG("rtmpdump cmd[%s]" % cmd)
+        printDBG("rtmpdump cmd[%s]" % maskSecrets(cmd))
 
         self.console = eConsoleAppContainer()
         self.console_appClosed_conn = eConnectCallback(self.console.appClosed, self._cmdFinished)
@@ -200,6 +198,9 @@ class RtmpDownloader(BaseDownloader):
         elif 0 >= self.localFileSize:
             self.status = DMHelper.STS.ERROR
         elif self.remoteFileSize > 0 and self.remoteFileSize > self.localFileSize:
+            self.status = DMHelper.STS.INTERRUPTED
+        elif code != 0 and not re.search(r'\slive(?:=1|\s|$)', self.url):
+            # rtmpdump: 1 = failed, 2 = incomplete; a live stream has no end of its own
             self.status = DMHelper.STS.INTERRUPTED
         else:
             self.status = DMHelper.STS.DOWNLOADED

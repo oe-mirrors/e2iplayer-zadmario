@@ -196,7 +196,7 @@ class PlayerSelectorWidget(Screen):
         if self.currLine > (self.numOfLines - 1):
             self.currLine = 0
         elif self.currLine < 0:
-            self.currLine = self.numOfLines - 1
+            self.currLine = max(0, self.numOfLines - 1)
         # calculate new page number
         newPage = int(self.currLine / self.numOfRow)
         if newPage != self.currPage:
@@ -233,6 +233,12 @@ class PlayerSelectorWidget(Screen):
         self.pageItemStartX = self["page_marker"].position[0]
         self.pageItemStartY = self["page_marker"].position[1]
         self.initDisplayList()
+
+    def _dropMovedItem(self):
+        # the entry picked up for moving stays where it is: a new position of the marker must not move the first one
+        if self.reorderingItemSelected:
+            self.reorderingItemSelected = False
+            self["marker"].setPixmap(self.markerPixmap)
 
     def reInitDisplayList(self):
         self.lastSelection = self.currLine * self.numOfCol + self.dispX
@@ -288,7 +294,7 @@ class PlayerSelectorWidget(Screen):
         self["page_marker"].instance.move(ePoint(int(x), y))
 
     def setIdx(self, selIdx):
-        selIdx = min(selIdx, self.numOfItems)
+        selIdx = max(0, min(selIdx, self.numOfItems - 1))
         self.dispX = selIdx % self.numOfCol
         self.currLine = int(selIdx / self.numOfCol)
         self.calcMarkerPosX()
@@ -320,6 +326,12 @@ class PlayerSelectorWidget(Screen):
         self.moveMarker(prev_idx)
 
     def moveMarker(self, prev_idx=0):
+        if self.numOfItems <= 0:
+            # the last entry was removed
+            self.currPage = self.currLine = self.dispX = self.dispY = 0
+            self["marker"].hide()
+            self["statustext"].setText("")
+            return
         new_idx = int(self.currLine * self.numOfCol + self.dispX)
         if self.reorderingItemSelected:
             if prev_idx != new_idx:
@@ -352,6 +364,8 @@ class PlayerSelectorWidget(Screen):
 
     def ok_pressed(self):
         if self.reorderingMode:
+            if self.numOfItems <= 0:
+                return
             if self.reorderingItemSelected:
                 self["marker"].setPixmap(self.markerPixmap)
                 self.reorderingItemSelected = False
@@ -397,9 +411,9 @@ class PlayerSelectorWidget(Screen):
         if self.groupName == "selecthost":
             pass
         elif self.groupName == "selectgroup":
-            if selItem[1] not in ["update", "config", "all"]:
+            if selItem is not None and selItem[1] not in ["update", "config", "all"]:
                 options.append((_('Hide "%s" group') % selItem[0], "DEL_ITEM"))
-        elif self.groupName not in ["all"]:
+        elif selItem is not None and self.groupName not in ["all"]:
             options.append((_('Remove "%s" item') % selItem[0], "DEL_ITEM"))
         if options:
             self.session.openWithCallback(self.selectMenuCallback, ChoiceBox, title=_("Select option"), list=options)
@@ -419,6 +433,7 @@ class PlayerSelectorWidget(Screen):
             elif ret == "DEL_ITEM":
                 idx = self.currLine * self.numOfCol + self.dispX
                 if idx < self.numOfItems:
+                    self._dropMovedItem()
                     del self.currList[idx]
                     del self.pixmapList[idx]
                     self.reInitDisplayList()
@@ -447,13 +462,12 @@ class PlayerSelectorWidget(Screen):
                 self.currList = self.currList[: self.numOfLockedItems * -1]
                 self.reInitDisplayList()
         else:
-            if self.reorderingItemSelected:
-                self["marker"].setPixmap(self.markerPixmap)
+            self._dropMovedItem()
             self.reorderingMode = False
             if self.numOfLockedItems > 0:
                 self.currList.extend(self.inList[len(self.inList) - self.numOfLockedItems:])
+                self["marker"].show()
                 self.reInitDisplayList()
-        self.reorderingItemSelected = False
 
     def hideWindow(self):
         self.visible = False

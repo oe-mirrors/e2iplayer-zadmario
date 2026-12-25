@@ -122,7 +122,8 @@
   "dizipal",
   "dizipalorjinal",
   "jetfilmizle",
-  "setfilmizle"
+  "setfilmizle",
+  "onionplay"
  ],
  "cartoonsandanime": [
   "aniworld",
@@ -221,7 +222,9 @@
   "rtpplay",
   "xtream",
   "stalker",
-  "bbciplayer"
+  "bbciplayer",
+  "m3upt",
+  "bxtv"
  ],
  "documentary": [
   "dokumentalnenet",
@@ -359,7 +362,8 @@
   "rakutentv",
   "euronews",
   "bbciplayer",
-  "bbcsport"
+  "bbcsport",
+  "onionplay"
  ],
  "german": [
   "youtube",
@@ -637,6 +641,7 @@
   "tvproart",
   "spryciarze",
   "wolnelekturypl",
-  "vimeo"
+  "vimeo",
+  "sapo"
  ]
 }

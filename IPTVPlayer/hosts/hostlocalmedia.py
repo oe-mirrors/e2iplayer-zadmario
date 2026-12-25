@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-LAST_MODIFIED = "08.12.2026"
+LAST_MODIFIED = "25.12.2026"
 ###################################################
 # LOCAL import
 ###################################################
@@ -62,6 +62,8 @@ config.plugins.iptvplayer.local_maxitems = ConfigInteger(100, (10, 1000000))
 # the poster and description a download saved next to its video ("Film.jpg" / "Film.txt" next to "Film.mkv") only as
 # the video row's icon and description, not as rows of their own
 config.plugins.iptvplayer.local_hidecovers = ConfigYesNo(default=True)
+# watched / started marks of the files: only with the global "Allow watched flag to be set" on, this one switches them off
+config.plugins.iptvplayer.local_watched = ConfigYesNo(default=True)
 
 
 def GetConfigList():
@@ -72,6 +74,8 @@ def GetConfigList():
     optionList.append(getConfigListEntry(_("Show hiddens catalogs"), config.plugins.iptvplayer.local_showhiddensdir))
     optionList.append(getConfigListEntry(_("Max items per page"), config.plugins.iptvplayer.local_maxitems))
     optionList.append(getConfigListEntry(_("Hide the poster and description next to a video (Film.jpg, Film.txt)"), config.plugins.iptvplayer.local_hidecovers))
+    if config.plugins.iptvplayer.favourites_use_watched_flag.value:
+        optionList.append(getConfigListEntry(_("Allow watched flag to be set"), config.plugins.iptvplayer.local_watched))
     return optionList
 ###################################################
 
@@ -118,6 +122,16 @@ def shellPath(path):
     return path
 
 
+class LocalWatchedHelper(IPTVWatchedHelper):
+    # with the host's own switch off: no new marks, no menu entries, the saved marks stay but are not shown
+
+    def isMarkingAllowed(self):
+        return config.plugins.iptvplayer.local_watched.value and IPTVWatchedHelper.isMarkingAllowed(self)
+
+    def getWatchedState(self, watchedKey):
+        return IPTVWatchedHelper.getWatchedState(self, watchedKey) if config.plugins.iptvplayer.local_watched.value else 'none'
+
+
 class LocalMedia(GenericFolderWatchedScraperMixin, CBaseHostClass):
     ISO_MOUNT_POINT_NAME = '.iptvplayer_iso'
     FILE_SYSTEMS = ['ext2', 'ext3', 'ext4', 'vfat', 'msdos', 'iso9660', 'nfs', 'jffs2', 'autofs', 'fuseblk', 'udf', 'cifs', 'ntfs', 'ntfs3', 'nfs4', 'smb3', 'exfat', 'xfs', 'btrfs', 'f2fs', 'hfs', 'hfsplus']
@@ -139,7 +153,7 @@ class LocalMedia(GenericFolderWatchedScraperMixin, CBaseHostClass):
         self.currDir = ''
         self.mountedIso = ''
         self.m3uCache = {}
-        self.watchedHelper = IPTVWatchedHelper('localmedia')
+        self.watchedHelper = LocalWatchedHelper('localmedia')
         self.wfInitFolderCache()
 
     def getCurrDir(self):
@@ -356,7 +370,7 @@ class LocalMedia(GenericFolderWatchedScraperMixin, CBaseHostClass):
         return baseUrl, entries, groups
 
     def listM3u(self, cItem, nextCategory):
-        printDBG("LocalMedia.listM3u [%s]" % cItem)
+        printDBG("LocalMedia.listM3u [%s]" % cItem.get('path', ''))
         page = cItem.get('page', 1)
         # the pages of one list do not read it again
         if page > 1 and self.m3uCache.get('path') == cItem['path']:
@@ -395,7 +409,8 @@ class LocalMedia(GenericFolderWatchedScraperMixin, CBaseHostClass):
         addPagingItems(self, cItem, page, page < lastPage, lastPage, self.PAGE_URL_TPL)
 
     def listM3uGroups(self, cItem):
-        printDBG("LocalMedia.listM3uGroups [%s]" % cItem)
+        # not the whole item: it carries every row of the group
+        printDBG("LocalMedia.listM3uGroups [%s] rows[%d]" % (cItem.get('f_group', ''), len(cItem['f_group_items'])))
         pageItems, page, lastPage = self._getPage(cItem['f_group_items'], cItem.get('page', 1))
         # the rows (and favourites made of them) do not need the whole group
         childItem = self._getChildItem(cItem)
@@ -626,13 +641,15 @@ class LocalMedia(GenericFolderWatchedScraperMixin, CBaseHostClass):
         txtPath = os_path.splitext(fullPath)[0] + '.txt'
         if not os_path.isfile(txtPath):
             return ''
-        sts, text = ReadTextFile(txtPath)
-        if not sts or not text:
-            return ''
-        text = ensure_str(text).strip().replace('\r', '')
+        # called for every row of the folder: only the start of the file
+        with open(txtPath, 'rb') as f:
+            data = f.read(8 * maxLen)
+        if data.startswith(b'\xef\xbb\xbf'):
+            data = data[3:]
+        text = data.decode('utf-8', 'ignore').strip().replace(u'\r', u'')
         if len(text) > maxLen:
-            text = text[:maxLen].rstrip() + '...'
-        return text.replace('\n', '[/br]')
+            text = text[:maxLen].rstrip() + u'...'
+        return ensure_str(text).replace('\n', '[/br]')
 
     def _addFileRow(self, cItem, item, path, category):
         params = dict(cItem)
@@ -716,7 +733,7 @@ class LocalMedia(GenericFolderWatchedScraperMixin, CBaseHostClass):
         return files
 
     def getArticleContent(self, cItem):
-        printDBG("LocalMedia.getArticleContent [%s]" % cItem)
+        printDBG("LocalMedia.getArticleContent [%s]" % (cItem.get('path', '') or cItem.get('title', '')))
         title = cItem.get('title', '')
         desc = cItem.get('desc', '')
         text = desc
@@ -851,7 +868,7 @@ class IPTVHost(GenericFolderWatchedHostMixin, CHostBase):
         CHostBase.__init__(self, LocalMedia(), False, [])
         self.cachedRet = None
         self.refreshAfterWatchedFlagChange = False
-        self.watchedHelper = IPTVWatchedHelper('localmedia')
+        self.watchedHelper = LocalWatchedHelper('localmedia')
         self.cFilePath = ''
         self.cType = ''
         self.needRefresh = ''

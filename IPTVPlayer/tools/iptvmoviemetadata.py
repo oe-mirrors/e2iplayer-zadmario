@@ -50,7 +50,7 @@ def localPrintDBG(txt):
 
 class IPTVMovieMetaDataHandler():
     META_DATA = {"host": "", "title": "", "file_path": "", "aspect_ratio": -1, "last_position": -1, "tracks": {"audio": -1, "video": -1, "subtitle": -1, "subtitles": {"idx": -1, "tracks": []}}}
-    SUBTITLE_TRACK = {"title": "", "id": "", "provider": "", "lang": "", "delay_ms": 0, "path": ""}
+    SUBTITLE_TRACK = {"title": "", "id": "", "provider": "", "lang": "", "delay_ms": 0, "path": "", "encoding": ""}
     EXTENSION = 'iptv'
     ENCODING = 'utf-8'
 
@@ -210,6 +210,18 @@ class IPTVMovieMetaDataHandler():
         if sts:
             self.isModified = True
         return sts
+
+    def setSubtitleTrackEncoding(self, encoding):
+        # the encoding found for the file of the current track
+        try:
+            idx = self.getSubtitleIdx()
+            if idx > -1:
+                self.data['tracks']['subtitles']['tracks'][idx]['encoding'] = encoding
+                self.isModified = True
+                return True
+        except Exception:
+            printExc()
+        return False
 
     def getSubtitleTrackDelay(self):
         delay_ms = 0

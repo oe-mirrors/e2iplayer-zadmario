@@ -10,7 +10,8 @@
 from Plugins.Extensions.IPTVPlayer.tools.iptvtools import printDBG, printExc, GetSkinsList, GetHostsList, GetEnabledHostsList, \
                                                           IsHostEnabled, IsExecutable, CFakeMoviePlayerOption, GetAvailableIconSize, \
                                                           IsWebInterfaceModuleAvailable, SetIconsHash, SetGraphicsHash, \
-                                                          defaultToolPath
+                                                          defaultToolPath, GetFFmpegPath, GetFFprobePath, GetQjsPath, GetLsdirPath, Which
+from Plugins.Extensions.IPTVPlayer.libs.curlimpersonate import getImpersonateBinary
 from Plugins.Extensions.IPTVPlayer.iptvupdate.updatemainwindow import IPTVUpdateWindow, UpdateMainAppImpl
 from Plugins.Extensions.IPTVPlayer.components.iptvplayerinit import TranslateTXT as _, IPTVPlayerNeedInit
 from Plugins.Extensions.IPTVPlayer.components.configbase import ConfigBaseWidget, COLORS_DEFINITONS
@@ -37,6 +38,26 @@ from Components.ConfigList import ConfigListScreen
 from Tools.BoundFunction import boundFunction
 from Tools.Directories import resolveFilename, fileExists, SCOPE_PLUGINS
 ###################################################
+
+
+class ConfigToolPath(ConfigText):
+    # path of a tool E2iPlayer finds on its own: an empty entry shows the one in use ("Auto: /usr/bin/ffmpeg").
+    # Only the display, the value stays empty
+    def __init__(self, finder):
+        ConfigText.__init__(self, default="", fixed_size=False)
+        self.finder = finder
+
+    def getMulti(self, selected):
+        multi = ConfigText.getMulti(self, selected)
+        if self.value.strip():
+            return multi
+        path = ''
+        try:
+            path = Which(self.finder() or '')
+        except Exception:
+            printExc()
+        # without the cursor marks of the empty text (some images return only two values)
+        return (multi[0], '%s: %s' % (_("Auto"), path or _("not found"))) + tuple([] for x in multi[2:])
 
 
 ###################################################
@@ -74,12 +95,12 @@ config.plugins.iptvplayer.f4mdumppath = ConfigText(default="", fixed_size=False)
 config.plugins.iptvplayer.uchardetpath = ConfigText(default="", fixed_size=False)
 # empty = found on its own (ffmpeg: /iptvplayer_rootfs, then PATH; qjs: PATH; curl-impersonate:
 # /usr/bin, /usr/local/bin, then PATH); a set path that is not executable is ignored as well
-config.plugins.iptvplayer.ffmpegpath = ConfigText(default="", fixed_size=False)
+config.plugins.iptvplayer.ffmpegpath = ConfigToolPath(GetFFmpegPath)
 # ffprobe (chapters of a local file in the player): empty = next to the ffmpeg path, then /usr/bin, then PATH
-config.plugins.iptvplayer.ffprobepath = ConfigText(default="", fixed_size=False)
-config.plugins.iptvplayer.qjspath = ConfigText(default="", fixed_size=False)
-config.plugins.iptvplayer.curlimpersonatepath = ConfigText(default="", fixed_size=False)
-config.plugins.iptvplayer.lsdirpath = ConfigText(default="", fixed_size=False)
+config.plugins.iptvplayer.ffprobepath = ConfigToolPath(GetFFprobePath)
+config.plugins.iptvplayer.qjspath = ConfigToolPath(GetQjsPath)
+config.plugins.iptvplayer.curlimpersonatepath = ConfigToolPath(getImpersonateBinary)
+config.plugins.iptvplayer.lsdirpath = ConfigToolPath(GetLsdirPath)
 # binary feed of the setup (setup/iptvsetupimpl.py FEED_URL), only for tests: empty = the official one
 config.plugins.iptvplayer.binaryfeedurl = ConfigText(default="", fixed_size=False)
 # SETUP_VERSION of the last finished setup, a new one starts the setup once

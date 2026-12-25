@@ -58,6 +58,11 @@ class BaseDownloader:
         self.lastUpadateTime = None
         self.prevLocalFileSize = 0
 
+        # set by the download manager: "Download again" of a file that is still there, and the names
+        # (DMHelper.nameKey) of the downloads running at the same time
+        self.replaceExisting = False
+        self.runningNames = ()
+
     def getName(self):
         return "Base"
 
@@ -193,7 +198,7 @@ class BaseDownloader:
 
     def unsubscribeFor_Start(self, function):
         if function in self.subscribersFor_Start:
-            subscribersFor_Start.remove(function)
+            self.subscribersFor_Start.remove(function)
 
     def _start(self):
         raise BaseException("_start not implemented")

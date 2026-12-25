@@ -15,7 +15,7 @@ from Plugins.Extensions.IPTVPlayer.tools.iptvtypes import strwithmeta
 from Plugins.Extensions.IPTVPlayer.iptvdm.iptvdh import DMHelper
 from Plugins.Extensions.IPTVPlayer.iptvdm.downloaderhelpers import shellQuote
 from Plugins.Extensions.IPTVPlayer.iptvdm.iptvdownloadercreator import DownloaderCreator
-from Plugins.Extensions.IPTVPlayer.libs.pCommon import DescribeImageFile
+from Plugins.Extensions.IPTVPlayer.libs.pCommon import DescribeImageFile, maskSecrets
 from Plugins.Extensions.IPTVPlayer.components.iptvlcd import infoSummaryIfWanted, lcdSetInfo
 ###################################################
 
@@ -78,7 +78,7 @@ class IPTVSimpleAudioPlayer():
             cmd = '%s "%s"' % (config.plugins.iptvplayer.exteplayer3path.value or 'exteplayer3', shellQuote(self.uri)) + " > /dev/null"
         self.console = eConsoleAppContainer()
         self.console_appClosed_conn = eConnectCallback(self.console.appClosed, self._playerFinished)
-        printDBG("IPTVSimpleAudioPlayer.start cmd[%s]" % cmd)
+        printDBG("IPTVSimpleAudioPlayer.start cmd[%s]" % maskSecrets(cmd))
         self.console.execute(E2PrioFix(cmd))
         self.stopped = False
 

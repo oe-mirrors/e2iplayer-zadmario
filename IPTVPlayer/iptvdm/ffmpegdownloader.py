@@ -4,7 +4,9 @@
 #
 #  $Id$
 #
-#  Last Modified: 06.12.2026
+#  Last Modified: 20.12.2026
+#   - a link's iptv_h264_level rewrites the SPS level (also buffered playback): the box decoders refuse level 6.0
+#  06.12.2026
 #   - progress lines without "frame=" ("size= time=", VTi ffmpeg 7.0.2 with -c copy, audio only) count as progress:
 #     a complete download was INTERRUPTED
 #   - a download of a merge:// link with iptv_extra_audios (the other audio renditions of the HLS master) muxes them as further
@@ -64,8 +66,9 @@ from Plugins.Extensions.IPTVPlayer.tools.iptvtools import printDBG, printExc, ip
 from Plugins.Extensions.IPTVPlayer.tools.iptvtypes import strwithmeta
 from Plugins.Extensions.IPTVPlayer.iptvdm.basedownloader import BaseDownloader
 from Plugins.Extensions.IPTVPlayer.iptvdm.iptvdh import DMHelper
-from Plugins.Extensions.IPTVPlayer.iptvdm.downloaderhelpers import SidecarMixin, shellQuote, H264_FIX_OPTS, h264FixRefused, fixMkvH264Header, fixMkvH264HeaderWhenDone, MKV_LANG_CODES
+from Plugins.Extensions.IPTVPlayer.iptvdm.downloaderhelpers import SidecarMixin, shellQuote, h264FixOpts, h264FixRefused, fixMkvH264Header, fixMkvH264HeaderWhenDone, MKV_LANG_CODES
 from Plugins.Extensions.IPTVPlayer.components.iptvplayerinit import TranslateTXT as _
+from Plugins.Extensions.IPTVPlayer.libs.pCommon import maskSecrets
 ###################################################
 from Plugins.Extensions.IPTVPlayer.p2p3.manipulateStrings import strDecode
 ###################################################
@@ -278,6 +281,9 @@ class FFMPEGDownloader(BaseDownloader, SidecarMixin):
                         cmdTab.extend(['-user_agent', meta[key]])
                     elif key == 'Referer':
                         cmdTab.extend(['-referer', meta[key]])
+                    elif key == 'http_proxy':
+                        # the proxy was ignored here (also used for the HLS / DASH segments)
+                        cmdTab.extend(['-http_proxy', meta[key]])
                     elif key == 'Origin':
                         headers.append('%s: %s' % (key, meta[key]))
                     elif key in ['Cookie', 'Authorization']:
@@ -349,10 +355,12 @@ class FFMPEGDownloader(BaseDownloader, SidecarMixin):
         outContainer = self._outContainer()
         cmdTab.extend(['-c:v', 'copy', '-c:a', 'copy'])
         # only a download in the download manager: buffered playback goes to exteplayer3, which fixes such streams
-        # itself (and must not wait for a second run)
-        self.h264FixUsed = self.allowFinalRename and self.h264Fix
+        # itself (and must not wait for a second run). A link's iptv_h264_level (an SPS level the decoders refuse)
+        # also applies there: exteplayer3 does not change the level
+        level = str(strwithmeta(self.url).meta.get('iptv_h264_level', '') or '')
+        self.h264FixUsed = (self.allowFinalRename or bool(level)) and self.h264Fix
         if self.h264FixUsed:
-            cmdTab.extend(H264_FIX_OPTS)
+            cmdTab.extend(h264FixOpts(level))
         if outContainer in ('mp4', 'mov'):
             # index at the start of the finished file, so players can seek in it right away
             cmdTab.extend(['-movflags', '+faststart'])
@@ -364,7 +372,7 @@ class FFMPEGDownloader(BaseDownloader, SidecarMixin):
 
         cmd = GetCmdwrapPath() + (' "%s" "|" %s ' % (shellQuote(self.fileCmdPath), GetNice() + 2))
 
-        printDBG("FFMPEGDownloader::start cmd[%s]" % cmd)
+        printDBG("FFMPEGDownloader::start cmd[%s]" % maskSecrets(cmd))
 
         self.console = eConsoleAppContainer()
         self.console_appClosed_conn = eConnectCallback(self.console.appClosed, self._cmdFinished)
@@ -726,9 +734,9 @@ class FFMPEGDownloader(BaseDownloader, SidecarMixin):
         return False
 
     def _looksComplete(self, code=None):
-        # unknown duration (livestream / no header) -> nothing to compare against
+        # unknown duration (livestream / no header) -> nothing to compare against, only the exit code
         if self.totalDuration <= 0:
-            return True
+            return code in (0, None) or bool(self._isLiveRecording())
         needed = self.totalDuration * self.DURATION_COMPLETE_RATIO
         if self.downloadDuration >= needed:
             return True
@@ -811,7 +819,7 @@ class FFMPEGDownloader(BaseDownloader, SidecarMixin):
 
         def liveCheck():
             state['live'] = manifestIsLive(url)
-            printDBG("FFMPEGDownloader live check [%s]: %r" % (str(url)[:120], state['live']))
+            printDBG("FFMPEGDownloader live check [%s]: %r" % (str(maskSecrets(url))[:120], state['live']))
 
         from Plugins.Extensions.IPTVPlayer.components.asynccall import AsyncMethod
         AsyncMethod(liveCheck)()
