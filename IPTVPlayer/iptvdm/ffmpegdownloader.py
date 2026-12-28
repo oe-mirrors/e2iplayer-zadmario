@@ -70,7 +70,7 @@ from Plugins.Extensions.IPTVPlayer.iptvdm.downloaderhelpers import SidecarMixin,
 from Plugins.Extensions.IPTVPlayer.components.iptvplayerinit import TranslateTXT as _
 from Plugins.Extensions.IPTVPlayer.libs.pCommon import maskSecrets
 ###################################################
-from Plugins.Extensions.IPTVPlayer.p2p3.manipulateStrings import strDecode
+from Plugins.Extensions.IPTVPlayer.p2p3.manipulateStrings import strDecode, ensure_str
 ###################################################
 # FOREIGN import
 ###################################################
@@ -377,7 +377,7 @@ class FFMPEGDownloader(BaseDownloader, SidecarMixin):
         self.console = eConsoleAppContainer()
         self.console_appClosed_conn = eConnectCallback(self.console.appClosed, self._cmdFinished)
         self.console_stderrAvail_conn = eConnectCallback(self.console.stderrAvail, self._dataAvail)
-        self.console.execute(cmd)
+        self.console.execute(ensure_str(cmd))
 
         self.status = DMHelper.STS.DOWNLOADING
 

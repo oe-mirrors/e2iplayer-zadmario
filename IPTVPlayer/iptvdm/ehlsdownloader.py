@@ -61,7 +61,7 @@ class EHLSDownloader(HLSDownloader):
         printDBG(maskSecrets(self.em3u8_url.meta))
         printDBG(maskSecrets(self.em3u8_url.meta.get('iptv_refresh_cmd', '')))
         printDBG("=====================================================")
-        self.EM3U8linkProv.execute(self.em3u8_url.meta.get('iptv_refresh_cmd', ''))
+        self.EM3U8linkProv.execute(ensure_str(self.em3u8_url.meta.get('iptv_refresh_cmd', '')))
 
         return BaseDownloader.CODE_OK
 

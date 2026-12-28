@@ -5,6 +5,7 @@
 # LOCAL import
 ###################################################
 from Plugins.Extensions.IPTVPlayer.tools.iptvtools import printDBG, printExc, iptv_system, eConnectCallback, GetNice, rm, E2PrioFix
+from Plugins.Extensions.IPTVPlayer.p2p3.manipulateStrings import ensure_str
 from Plugins.Extensions.IPTVPlayer.tools.iptvtypes import enum, strwithmeta
 from Plugins.Extensions.IPTVPlayer.iptvdm.basedownloader import BaseDownloader
 from Plugins.Extensions.IPTVPlayer.iptvdm.iptvdh import DMHelper
@@ -225,7 +226,7 @@ class WgetDownloader(BaseDownloader, SidecarMixin):
         self.console_appClosed_conn = eConnectCallback(self.console.appClosed, self._cmdFinished)
         if hasattr(self.console, "setNice"):
             self.console.setNice(GetNice() + 2)
-            self.console.execute(cmd)
+            self.console.execute(ensure_str(cmd))
         else:
             self.console.execute(E2PrioFix(cmd))
 
@@ -319,7 +320,7 @@ class WgetDownloader(BaseDownloader, SidecarMixin):
         self.console_stderrAvail_conn = eConnectCallback(self.console.stderrAvail, self._dataAvail)
         if hasattr(self.console, "setNice"):
             self.console.setNice(GetNice() + 2)
-            self.console.execute(self.downloadCmd)
+            self.console.execute(ensure_str(self.downloadCmd))
         else:
             self.console.execute(E2PrioFix(self.downloadCmd))
 
@@ -403,7 +404,7 @@ class WgetDownloader(BaseDownloader, SidecarMixin):
             self.curContinueRetry += 1
             if hasattr(self.console, "setNice"):
                 self.console.setNice(GetNice() + 2)
-                self.console.execute(self.downloadCmd)
+                self.console.execute(ensure_str(self.downloadCmd))
             else:
                 self.console.execute(E2PrioFix(self.downloadCmd))
             return

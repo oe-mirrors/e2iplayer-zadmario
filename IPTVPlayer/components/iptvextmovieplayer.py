@@ -2842,7 +2842,7 @@ class IPTVExtMoviePlayer(Screen):
             self.extLinkProv['console'] = eConsoleAppContainer()
             self.extLinkProv['close_conn'] = eConnectCallback(self.extLinkProv['console'].appClosed, self._updateGetUrlFinished)
             self.extLinkProv['data_conn'] = eConnectCallback(self.extLinkProv['console'].stderrAvail, self._updateGetUrlDataAvail)
-            self.extLinkProv['console'].execute(self.refreshCmd)
+            self.extLinkProv['console'].execute(ensure_str(self.refreshCmd))
         else:
             self.iptvDoStart()
 

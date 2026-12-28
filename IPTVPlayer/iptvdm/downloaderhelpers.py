@@ -1242,11 +1242,7 @@ class SidecarMixin(object):
             self.sidecarConsole = eConsoleAppContainer()
             self.sidecarConsole_appClosed_conn = eConnectCallback(self.sidecarConsole.appClosed, boundFunction(self._imgSidecarFinished, jpgPath))
             self.sidecarConsole_stderrAvail_conn = eConnectCallback(self.sidecarConsole.stderrAvail, self._imgSidecarDataAvail)
-            if hasattr(self.sidecarConsole, "setNice"):
-                self.sidecarConsole.setNice(GetNice() + 2)
-                self.sidecarConsole.execute(cmd)
-            else:
-                self.sidecarConsole.execute(E2PrioFix(cmd))
+            executeConsoleCmd(self.sidecarConsole, cmd)
         except Exception:
             printExc("%s sidecar JPG start failed" % self.__class__.__name__)
             self._finishDownloadFlow()

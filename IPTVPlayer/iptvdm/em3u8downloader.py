@@ -9,6 +9,7 @@
 # LOCAL import
 ###################################################
 from Plugins.Extensions.IPTVPlayer.tools.iptvtools import printDBG, printExc, iptv_system, eConnectCallback, E2PrioFix
+from Plugins.Extensions.IPTVPlayer.p2p3.manipulateStrings import ensure_str
 from Plugins.Extensions.IPTVPlayer.tools.iptvtypes import enum, strwithmeta
 from Plugins.Extensions.IPTVPlayer.libs import m3u8
 from Plugins.Extensions.IPTVPlayer.iptvdm.basedownloader import BaseDownloader
@@ -66,7 +67,7 @@ class EM3U8Downloader(M3U8Downloader):
         printDBG(maskSecrets(self.em3u8_url.meta))
         printDBG(maskSecrets(self.em3u8_url.meta.get('iptv_refresh_cmd', '')))
         printDBG("=====================================================")
-        self.EM3U8linkProv.execute(self.em3u8_url.meta.get('iptv_refresh_cmd', ''))
+        self.EM3U8linkProv.execute(ensure_str(self.em3u8_url.meta.get('iptv_refresh_cmd', '')))
 
         return BaseDownloader.CODE_OK
 
