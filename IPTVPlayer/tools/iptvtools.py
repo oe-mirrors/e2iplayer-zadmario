@@ -145,6 +145,10 @@ def GetNice(pid=None):
 
 
 def E2PrioFix(cmd, factor=2):
+    # fix 281226: Python 2 - a command line with a unicode part (a link out of JSON) is unicode itself and the
+    # console of some images does not take it (crash on DreamOS Merlin / Titanium). utf-8 str on Python 2,
+    # unchanged on Python 3
+    cmd = ensure_str(cmd)
     if '/duk' not in cmd and config.plugins.iptvplayer.plarform.value in ('mipsel', 'armv7', 'armv5t'):
         return 'nice -n %d %s' % (GetNice() + factor, cmd)
     else:

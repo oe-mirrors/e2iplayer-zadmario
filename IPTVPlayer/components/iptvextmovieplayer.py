@@ -2424,9 +2424,12 @@ class IPTVExtMoviePlayer(Screen):
                 params['height'] = int(obj['h'])
                 params['progressive'] = None
                 try:
-                    if int(obj['p']):
+                    # fix 281226: an old gstplayer sends no scan type at all (KeyError traceback for every track),
+                    # gstplayer2 sends -1 while it is not known
+                    scanType = int(obj.get('p', -1))
+                    if scanType > 0:
                         params['progressive'] = True
-                    else:
+                    elif scanType == 0:
                         params['progressive'] = False
 
                 except Exception:
@@ -2839,7 +2842,7 @@ class IPTVExtMoviePlayer(Screen):
             self.extLinkProv['console'] = eConsoleAppContainer()
             self.extLinkProv['close_conn'] = eConnectCallback(self.extLinkProv['console'].appClosed, self._updateGetUrlFinished)
             self.extLinkProv['data_conn'] = eConnectCallback(self.extLinkProv['console'].stderrAvail, self._updateGetUrlDataAvail)
-            self.extLinkProv['console'].execute(self.refreshCmd)
+            self.extLinkProv['console'].execute(ensure_str(self.refreshCmd))
         else:
             self.iptvDoStart()
 
@@ -3260,7 +3263,9 @@ class IPTVExtMoviePlayer(Screen):
             # so we first send command to resume playback
             self.consoleWrite("c\n")
 
-            if 'PLAYBACK_PAUSE' == command:
+            if 'PLAYBACK_CONTINUE' == command:
+                pass  # fix 281226: the "c" above already resumed - it was logged as an unknown command
+            elif 'PLAYBACK_PAUSE' == command:
                 self.consoleWrite("p\n")
             elif 'PLAYBACK_SET_AUDIO_TRACK' == command:
                 self.consoleWrite("a%s\n" % arg1)

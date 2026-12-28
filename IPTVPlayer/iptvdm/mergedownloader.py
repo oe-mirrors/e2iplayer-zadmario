@@ -13,6 +13,7 @@
 # LOCAL import
 ###################################################
 from Plugins.Extensions.IPTVPlayer.tools.iptvtools import printDBG, printExc, iptv_system, eConnectCallback, GetNice, rm, E2PrioFix
+from Plugins.Extensions.IPTVPlayer.p2p3.manipulateStrings import ensure_str
 from Plugins.Extensions.IPTVPlayer.tools.iptvtypes import strwithmeta
 from Plugins.Extensions.IPTVPlayer.iptvdm.basedownloader import BaseDownloader
 from Plugins.Extensions.IPTVPlayer.iptvdm.iptvdh import DMHelper
@@ -368,7 +369,7 @@ class MergeDownloader(BaseDownloader, SidecarMixin):
         self.console_stderrAvail_conn = eConnectCallback(self.console.stderrAvail, self._probeDataAvail)
         if hasattr(self.console, "setNice"):
             self.console.setNice(GetNice() + 2)
-            self.console.execute(cmd)
+            self.console.execute(ensure_str(cmd))
         else:
             self.console.execute(E2PrioFix(cmd))
 
@@ -590,7 +591,7 @@ class MergeDownloader(BaseDownloader, SidecarMixin):
         self.console_stderrAvail_conn = eConnectCallback(self.console.stderrAvail, self._dataAvail)
         if hasattr(self.console, "setNice"):
             self.console.setNice(GetNice() + 2)
-            self.console.execute(cmd)
+            self.console.execute(ensure_str(cmd))
         else:
             self.console.execute(E2PrioFix(cmd))
 
@@ -623,7 +624,7 @@ class MergeDownloader(BaseDownloader, SidecarMixin):
         self.console_stderrAvail_conn = eConnectCallback(self.console.stderrAvail, self._ffmpegErrDataAvail)
         if hasattr(self.console, "setNice"):
             self.console.setNice(GetNice() + 2)
-            self.console.execute(cmd)
+            self.console.execute(ensure_str(cmd))
         else:
             self.console.execute(E2PrioFix(cmd))
 
@@ -638,7 +639,7 @@ class MergeDownloader(BaseDownloader, SidecarMixin):
         self.console_stderrAvail_conn = eConnectCallback(self.console.stderrAvail, self._ffmpegErrDataAvail)
         if hasattr(self.console, "setNice"):
             self.console.setNice(GetNice() + 2)
-            self.console.execute(cmd)
+            self.console.execute(ensure_str(cmd))
         else:
             self.console.execute(E2PrioFix(cmd))
 
