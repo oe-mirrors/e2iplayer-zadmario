@@ -192,8 +192,10 @@ class ConfigExtMoviePlayerBase():
         options = [("Regular", "Regular")]
         fonts = ["Regular"]
         try:
-            for key in skin.fonts:
-                font = skin.fonts[key][0]
+            # fix 281226: the skin module of DreamOS has no "fonts" (a traceback in the log at every start of the player)
+            skinFonts = getattr(skin, 'fonts', {})
+            for key in skinFonts:
+                font = skinFonts[key][0]
                 if font not in fonts:
                     fonts.append(font)
                     options.append((font, font))
