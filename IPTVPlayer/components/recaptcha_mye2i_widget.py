@@ -31,6 +31,7 @@ import re
 import base64
 import binascii
 import os
+import time
 ###################################################
 
 # width the QR pixmap strip adds next to the console box, and the square QR pixmap's own size within it
@@ -120,7 +121,7 @@ class UnCaptchaReCaptchaMyE2iWidget(Screen):
     SERVER_STATUS_MESSAGES = (
         _("MyE2i extension is outdated - please update it."),
         _("MyE2i debug snapshot received - see the debug log."),
-        _("MyE2i sent the result of an older job - start the job again."),
+        _("MyE2i sent the result of an older job - reload the start page in the browser and press the button again."),
     )
 
     def __init__(self, session, title, sitekey, referer, captchaType, captchaAction='', captchaData='', hint='', pageReferer=''):
@@ -156,9 +157,11 @@ class UnCaptchaReCaptchaMyE2iWidget(Screen):
             <screen position="center,center" title="%s" size="%d,%d">
              <ePixmap position="5,9"   zPosition="4" size="30,30" pixmap="%s" transparent="1" alphatest="on" />
              <ePixmap position="225,9" zPosition="4" size="30,30" pixmap="%s" transparent="1" alphatest="on" />
+             <ePixmap position="445,9" zPosition="4" size="30,30" pixmap="%s" transparent="1" alphatest="on" />
 
              <widget name="label_red"    position="45,9"  zPosition="5" size="175,27" valign="center" halign="left" backgroundColor="black" font="Regular;21" transparent="1" foregroundColor="white" shadowColor="black" shadowOffset="-1,-1" />
-             <widget name="label_yellow" position="265,9" zPosition="5" size="175,27" valign="center" halign="left" backgroundColor="black" font="Regular;21" transparent="1" foregroundColor="white" shadowColor="black" shadowOffset="-1,-1" />
+             <widget name="label_green"  position="265,9" zPosition="5" size="175,27" valign="center" halign="left" backgroundColor="black" font="Regular;21" transparent="1" foregroundColor="white" shadowColor="black" shadowOffset="-1,-1" />
+             <widget name="label_yellow" position="485,9" zPosition="5" size="175,27" valign="center" halign="left" backgroundColor="black" font="Regular;21" transparent="1" foregroundColor="white" shadowColor="black" shadowOffset="-1,-1" />
              <widget name="title"        position="5,47"  zPosition="1" size="%d,23" font="Regular;20"            transparent="1"  backgroundColor="#00000000"/>
              <widget name="console"      position="10,%d" zPosition="2" size="%d,%d" valign="center" halign="center"   font="Regular;24" transparent="0" foregroundColor="white" backgroundColor="black"/>
              <widget name="qrcode"       position="%d,%d" size="%d,%d" zPosition="2" scale="1" alphatest="blend" transparent="1" />
@@ -166,6 +169,7 @@ class UnCaptchaReCaptchaMyE2iWidget(Screen):
                 title,
                 sz_w + _QR_STRIP_WIDTH, sz_h,   # size
                 GetIconDir('red' + '.png'),
+                GetIconDir('green' + '.png'),
                 GetIconDir('yellow' + '.png'),
                 sz_w - 135,                # size title
                 (sz_h - console_h) / 2, sz_w - 20, console_h, # console
@@ -183,6 +187,7 @@ class UnCaptchaReCaptchaMyE2iWidget(Screen):
         self["qrcode"].hide()  # shown once startExecution() has an image to put in it
 
         self["label_red"] = Label(_("Cancel"))
+        self["label_green"] = Label(_("Restart"))
         self["label_yellow"] = Label(_("Help"))
 
         self["actions"] = ActionMap(["ColorActions", "SetupActions", "WizardActions", "ListboxActions"],
@@ -191,7 +196,7 @@ class UnCaptchaReCaptchaMyE2iWidget(Screen):
                 #"ok"    : self.keyOK,
                 "red": self.keyRed,
             }, -2)
-        self["helpactions"] = ActionMap(["ColorActions", "IPTVPlayerListActions"], {"yellow": self.keyHelp, "info": self.keyHelp}, -2)
+        self["helpactions"] = ActionMap(["ColorActions", "IPTVPlayerListActions"], {"green": self.keyRestart, "yellow": self.keyHelp, "info": self.keyHelp}, -2)
 
         self.workconsole = {'console': None, 'close_conn': None, 'stderr_conn': None, 'stdout_conn': None, 'stderr': '', 'stdout': ''}
         self.result = ''
@@ -202,6 +207,7 @@ class UnCaptchaReCaptchaMyE2iWidget(Screen):
 
         self.ip_address = get_ip()
         self.port = 9001
+        self.restarting = False
         self._qrPath = GetTmpDir("mye2i_web_access_qr.png")
         self.onClose.append(self._removeQrFile)
 
@@ -224,6 +230,7 @@ class UnCaptchaReCaptchaMyE2iWidget(Screen):
             'job_captcha': _("Get captcha job"),
             'job_nav': _("Open the page and get the link"),
             'status_waiting': _("Waiting for the result ..."),
+            'status_ended': _("This job has ended. The page reloads by itself as soon as the box asks again."),
             'debug_pill': _("debug"),
             'debug_title': _("Debug snapshot (for site development)"),
             'debug_text': _("Needs extension v1.18+. Opens the page in this browser, waits until it is fully rendered (Cloudflare challenge included, solve it if it shows up) and sends the rendered HTML, the fetch/XHR calls and the cookie names to the box debug log."),
@@ -234,6 +241,7 @@ class UnCaptchaReCaptchaMyE2iWidget(Screen):
             'err_bad_length': _("The request has no valid length."),
             'err_too_large': _("The data is too large."),
             'x_done': _("Done - the result was sent to the box, you can close this page."),
+            'x_old_job': _("This result belongs to an earlier job - the box did not take it. Reload this page (F5) and press the button again."),
             'x_send_failed': _("Sending the result to the box failed."),
             'x_dump_ok': _('Debug snapshot: "%s" received by the box'),
             'x_dump_failed': _('Debug snapshot: sending "%s" failed'),
@@ -271,7 +279,30 @@ class UnCaptchaReCaptchaMyE2iWidget(Screen):
     def keyHelp(self):
         self.session.open(MyE2iHelpScreen)
 
+    def keyRestart(self):
+        # the job once more without leaving the host: a new job id and a new server, the open start page reloads itself
+        console = self.workconsole['console']
+        if self.result or self.restarting or console is None:
+            return
+        printDBG('MyE2i: job restarted [%s]' % self.referer)
+        if self.captchaType in ('CF', 'COOKIES', 'NAV'):
+            self.sitekey = time.time()  # the job id (a captcha job has the site's key here)
+        if console.running():
+            self.restarting = True  # _scriptClosed() goes on, the port is free then
+            console.sendCtrlC()
+        else:
+            self.startExecution()
+
+    def _statusText(self, text):
+        # a note of the server leaves the address on the screen (short: the box has room for about six lines)
+        return 'http://%s:%s\n\n%s' % (self.ip_address, self.port, text)  # NOSONAR - LAN-only mye2iserver.py has no TLS support
+
     def _scriptClosed(self, code=0):
+        if self.restarting:
+            self.restarting = False
+            if not self.result:  # (a result that came in the last moment counts, its timer closes the window)
+                self.startExecution()
+            return
         if code == 0:
             self["console"].setText(_('MyE2i script finished.'))
             self.close(self.result)
@@ -306,7 +337,7 @@ class UnCaptchaReCaptchaMyE2iWidget(Screen):
                     self.timer['is_started'] = True
                     self["console"].setText(_('Captcha solved.\nWaiting for notification.'))
                 elif line['type'] == 'status':
-                    self["console"].setText(_(ensure_str(line['data'])))
+                    self["console"].setText(self._statusText(_(ensure_str(line['data']))))
                 elif line['type'] == 'popup':
                     # a note that must not be missed but does not replace the console text
                     self.session.open(MessageBox, _(ensure_str(line['data'])), type=MessageBox.TYPE_INFO, timeout=10)
@@ -389,10 +420,13 @@ class UnCaptchaReCaptchaMyE2iWidget(Screen):
             consoleText += '\n\n' + self.hint
         self["console"].setText(consoleText)
 
-        self.workconsole['console'] = eConsoleAppContainer()
-        self.workconsole['close_conn'] = eConnectCallback(self.workconsole['console'].appClosed, self._scriptClosed)
-        self.workconsole['stderr_conn'] = eConnectCallback(self.workconsole['console'].stderrAvail, self._scriptStderrAvail)
-        self.workconsole['stdout_conn'] = eConnectCallback(self.workconsole['console'].stdoutAvail, self._scriptStdoutAvail)
+        self.workconsole['stderr'] = self.workconsole['stdout'] = ''
+        self.errorCodeSet = False
+        if self.workconsole['console'] is None:  # (a restart keeps it: called from its own appClosed)
+            self.workconsole['console'] = eConsoleAppContainer()
+            self.workconsole['close_conn'] = eConnectCallback(self.workconsole['console'].appClosed, self._scriptClosed)
+            self.workconsole['stderr_conn'] = eConnectCallback(self.workconsole['console'].stderrAvail, self._scriptStderrAvail)
+            self.workconsole['stdout_conn'] = eConnectCallback(self.workconsole['console'].stdoutAvail, self._scriptStdoutAvail)
         self.workconsole["console"].execute(E2PrioFix(cmd, 0))
         printDBG(">>> EXEC CMD [%s]" % cmd.replace(str(captcha), '<%d bytes of settings>' % len(str(captcha))))
 

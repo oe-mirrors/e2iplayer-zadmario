@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: IPTVPlayer\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 22:18+0100\n"
+"POT-Creation-Date: 2026-12-29 22:27+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: Persian Prince <persianpros@gmail.com>\n"
 "Language-Team: IPTVPlayer\n"
@@ -1271,6 +1271,9 @@ msgstr "خواندن فهرست سرورهای صفحه ممکن نشد."
 msgid "Could not resolve host."
 msgstr "میزبان شناسایی نشد."
 
+msgid "Could not resolve proxy."
+msgstr "پراکسی شناسایی نشد."
+
 msgid "Could not sort the user links."
 msgstr "مرتب‌سازی پیوندهای کاربر ممکن نشد."
 
@@ -2356,6 +2359,10 @@ msgstr "قالب 'wmv' در تنظیمات مسدود شده است."
 
 msgid "Formations"
 msgstr "ترکیب‌ها"
+
+#, python-format
+msgid "Found by E2iPlayer: %s"
+msgstr "تشخیص E2iPlayer: %s"
 
 msgid "Free"
 msgstr "رایگان"
@@ -3467,8 +3474,8 @@ msgstr ""
 msgid "MyE2i script finished."
 msgstr "اسکریپت MyE2i به پایان رسید."
 
-msgid "MyE2i sent the result of an older job - start the job again."
-msgstr "MyE2i نتیجه یک کار قدیمی‌تر را فرستاد - کار را دوباره شروع کنید."
+msgid "MyE2i sent the result of an older job - reload the start page in the browser and press the button again."
+msgstr "MyE2i نتیجه یک کار قدیمی‌تر را فرستاد - صفحه شروع را در مرورگر دوباره بارگذاری کنید و دکمه را دوباره بزنید."
 
 msgid "MyE2i: open the page in the browser"
 msgstr "MyE2i: باز کردن صفحه در مرورگر"
@@ -4458,6 +4465,10 @@ msgstr "پخش مجدد"
 msgid "Replays & highlights"
 msgstr "پخش مجدد و خلاصه‌ها"
 
+#, python-format
+msgid "Reported by the host: %s"
+msgstr "گزارش میزبان: %s"
+
 msgid "Reset State"
 msgstr "بازنشانی وضعیت"
 
@@ -4479,6 +4490,9 @@ msgid ""
 msgstr ""
 "حل reCaptcha با %s ناموفق بود!\n"
 "\n"
+
+msgid "Restart"
+msgstr "شروع دوباره"
 
 msgid "Restart Enigma2 (GUI) to load the new PyCurl."
 msgstr "برای بارگذاری PyCurl جدید، Enigma2 (GUI) را دوباره راه‌اندازی کنید."
@@ -4528,6 +4542,12 @@ msgstr "آدرس سرور پراکسی روسیه"
 
 msgid "SONGS"
 msgstr "آهنگ‌ها"
+
+msgid "SSL connect error."
+msgstr "خطای اتصال SSL."
+
+msgid "SSL verification failure."
+msgstr "خطای تأیید SSL."
 
 msgid "STARTED"
 msgstr "شروع شد"
@@ -4802,6 +4822,9 @@ msgstr "سرور"
 
 msgid "Server return 404 - Not Found."
 msgstr "سرور خطای 404 برگرداند - یافت نشد."
+
+msgid "Server returned nothing."
+msgstr "سرور چیزی برنگرداند."
 
 #, python-format
 msgid "Server time: %s"
@@ -5589,6 +5612,9 @@ msgstr "سرور فایل زیرنویسی ارسال نکرد."
 msgid "The service \"%s\" is protected by a PIN, open it on the receiver."
 msgstr "سرویس \"%s\" با PIN محافظت شده است، آن را روی رسیور باز کنید."
 
+msgid "The service is overloaded. Please try again later."
+msgstr "سرویس بیش از حد شلوغ است. لطفاً بعداً دوباره تلاش کنید."
+
 #, python-format
 msgid "The site blocks this receiver's network or country (%s) - a browser check does not help here, a VPN may."
 msgstr "سایت شبکه یا کشور این رسیور را مسدود می‌کند (%s) - بررسی مرورگر اینجا کمکی نمی‌کند، شاید VPN کمک کند."
@@ -5722,11 +5748,17 @@ msgstr "این میزبان قبلاً به این گروه اضافه شده ا
 msgid "This is paid content of PZPN+, it needs a purchase on the website."
 msgstr "این محتوای پولی PZPN+ است و نیاز به خرید در وب‌سایت دارد."
 
+msgid "This job has ended. The page reloads by itself as soon as the box asks again."
+msgstr "این کار پایان یافته است. به محض اینکه گیرنده دوباره درخواست کند، صفحه خودکار بارگذاری می‌شود."
+
 msgid "This mix is only available with a Mixcloud Select subscription."
 msgstr "این میکس فقط با اشتراک Mixcloud Select در دسترس است."
 
 msgid "This player is not available any more - reload the links."
 msgstr "این پخش‌کننده دیگر در دسترس نیست - پیوندها را دوباره بارگذاری کنید."
+
+msgid "This result belongs to an earlier job - the box did not take it. Reload this page (F5) and press the button again."
+msgstr "این نتیجه به یک کار قبلی تعلق دارد - گیرنده آن را نپذیرفت. این صفحه را دوباره بارگذاری کنید (F5) و دکمه را دوباره بزنید."
 
 msgid "This section is no longer on the main page."
 msgstr "این بخش دیگر در صفحه اصلی نیست."
@@ -5742,6 +5774,9 @@ msgstr "این ویدیو حذف شده است."
 
 msgid "This video is Premium-only content."
 msgstr "این ویدیو محتوای مخصوص پریمیوم است."
+
+msgid "This video is a private video."
+msgstr "این ویدیو یک ویدیوی خصوصی است."
 
 msgid "This video is only on hosters E2iPlayer cannot play."
 msgstr "این ویدیو فقط روی میزبان‌هایی است که E2iPlayer نمی‌تواند پخش کند."

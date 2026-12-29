@@ -67,7 +67,7 @@ from Plugins.Extensions.IPTVPlayer.iptvdm.iptvdmapi import IPTVDMApi, DMItem
 from Plugins.Extensions.IPTVPlayer.iptvupdate.updatemainwindow import IPTVUpdateWindow, UpdateMainAppImpl, getInstalledModScript
 
 from Plugins.Extensions.IPTVPlayer.components.iptvplayerinit import TranslateTXT as _, IPTVPlayerNeedInit, GetIPTVPlayerLastHostError, GetIPTVNotify, GetIPTVSleep, \
-    SetIPTVPlayerActiveHostGetter
+    isExceptionForUser, lastHostErrorText, SetIPTVPlayerActiveHostGetter
 
 from Plugins.Extensions.IPTVPlayer.setup.iptvsetupwidget import IPTVSetupMainWidget
 from Plugins.Extensions.IPTVPlayer.setup.iptvsetupimpl import SETUP_VERSION
@@ -2021,7 +2021,7 @@ class E2iPlayerWidget(Screen):
             message = _("No valid links available.")
             lastErrorMsg = GetIPTVPlayerLastHostError()
             if '' != lastErrorMsg:
-                message += "\n" + _('Last error: "%s"') % lastErrorMsg
+                message += "\n" + lastHostErrorText(lastErrorMsg)
             self.session.openWithCallback(self._reopenLinkPickerAfterFailure, MessageBox, message, type=MessageBox.TYPE_INFO, timeout=10)
             return
         self.selectLinkForCurrVideo(linkList)
@@ -2568,9 +2568,9 @@ class E2iPlayerWidget(Screen):
                 message = _("No valid links available.")
                 lastErrorMsg = GetIPTVPlayerLastHostError()
                 if '' != lastErrorMsg:
-                    message += "\n" + _('Last error: "%s"') % lastErrorMsg
+                    message += "\n" + lastHostErrorText(lastErrorMsg)
                 lastExcMSG = getExcMSG(True)
-                if lastExcMSG != '':
+                if isExceptionForUser(lastExcMSG, lastErrorMsg):
                     message += "\n" + _("Last Exception error: '%s'") % lastExcMSG
                 self.session.open(MessageBox, message, type=MessageBox.TYPE_INFO, timeout=10)
             return
@@ -3261,9 +3261,9 @@ class E2iPlayerWidget(Screen):
                 lines.append(ret.message.strip())
             lastErrorMsg = GetIPTVPlayerLastHostError()
             if lastErrorMsg != '':
-                lines.append(_('Last error: "%s"') % lastErrorMsg)
+                lines.append(lastHostErrorText(lastErrorMsg))
             lastExcMSG = getExcMSG(True)
-            if lastExcMSG != '':
+            if isExceptionForUser(lastExcMSG, lastErrorMsg):
                 lines.append(_('Last Exception error: "%s"') % lastExcMSG)
 
             self.setStatusTex("\n".join(lines))

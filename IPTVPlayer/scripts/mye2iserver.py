@@ -22,6 +22,7 @@ else:
 ###################################################
 
 import base64
+import binascii
 import hmac
 import io
 import json
@@ -104,6 +105,10 @@ MIN_REFERER_EXTENSION_VERSION = (1, 22)
 # a NAV job that has to load the found link in the browser and send back the answer of one of its requests
 # ("&l=1", "&x=": CimaNow's key exchange answers decoys to anything but a browser) needs 1.23 ("navload")
 MIN_NAV_LOAD_EXTENSION_VERSION = (1, 23)
+# a NAV job that brings back the playlist and key of the page's running player ("&m=") needs 1.26 ("navmedia")
+MIN_NAV_MEDIA_EXTENSION_VERSION = (1, 26)
+# such a result is too long for an address, it arrives as the body of a POST to /response
+RESPONSE_MAX_BYTES = 8 * 1024 * 1024
 # Fixed download link: the release named "mye2i-extension" keeps its asset name
 # and gets the asset replaced on every new extension version (see
 # mye2i-extension/README.md), so this URL never has to change.
@@ -130,6 +135,7 @@ DEFAULT_TEXTS = {
     'job_captcha': 'Get captcha job',
     'job_nav': 'Open the page and get the link',
     'status_waiting': 'Waiting for the result ...',
+    'status_ended': 'This job has ended. The page reloads by itself as soon as the box asks again.',
     'debug_pill': 'debug',
     'debug_title': 'Debug snapshot (for site development)',
     'debug_text': 'Needs extension v1.18+. Opens the page in this browser, waits until it is fully rendered (Cloudflare challenge included, solve it if it shows up) and sends the rendered HTML, the fetch/XHR calls and the cookie names to the box debug log.',
@@ -142,6 +148,7 @@ DEFAULT_TEXTS = {
     'err_too_large': 'The data is too large.',
     # shown by the extension on the relay page (e2it.js reads them from the page)
     'x_done': 'Done - the result was sent to the box, you can close this page.',
+    'x_old_job': 'This result belongs to an earlier job - the box did not take it. Reload this page (F5) and press the button again.',
     'x_send_failed': 'Sending the result to the box failed.',
     'x_dump_ok': 'Debug snapshot: "%s" received by the box',
     'x_dump_failed': 'Debug snapshot: sending "%s" failed',
@@ -255,7 +262,7 @@ def _build_debug_block(url):
         </center>
         <script>
             var mye2iStart = Date.now();
-            setInterval(function () {
+            var mye2iClock = setInterval(function () {
                 var sec = Math.floor((Date.now() - mye2iStart) / 1000);
                 document.getElementById('mye2i-elapsed').textContent = '(' + Math.floor(sec / 60) + ':' + ('0' + (sec %% 60)).slice(-2) + ')';
             }, 1000);
@@ -288,6 +295,43 @@ class ThreadedServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
     # captcha result, debug lines, ...) is held up meanwhile.
     daemon_threads = True
     allow_reuse_address = True
+
+
+# The start page of an earlier job stays open in the browser: its button still carries that job's id, so every result it
+# brings is refused. The page asks the box which job runs (JOB_PATH) and reloads itself for a new one (also on 403: a new
+# session with a key, the reload then asks for its code). No answer twice: the job is over, the page says so - unless its
+# status line already shows a result.
+JOB_PATH = '/job'
+_JOB_CHECK_SCRIPT = '''
+        <script>
+            (function () {
+                var job = '%(run)s', failed = 0, busy = false;
+                var line = document.getElementById('mye2i-status-text'), waiting = line.textContent;
+                function check() {
+                    if (busy) { return; }
+                    busy = true;
+                    var xhr = new XMLHttpRequest();
+                    xhr.open('GET', '%(path)s?t=%(token)s&_=' + Date.now());
+                    xhr.timeout = 5000;
+                    xhr.onload = function () {
+                        failed = 0;
+                        if (xhr.status === 403 || (xhr.status === 200 && xhr.responseText !== job)) { location.reload(); }
+                    };
+                    xhr.onerror = xhr.ontimeout = function () {
+                        failed += 1;
+                        if (failed === 2 && line.textContent === waiting) {
+                            clearInterval(mye2iClock);
+                            document.getElementById('mye2i-elapsed').textContent = '';
+                            line.textContent = %(ended)s;
+                        }
+                    };
+                    xhr.onloadend = function () { busy = false; };
+                    xhr.send();
+                }
+                setInterval(check, 3000);
+                document.addEventListener('visibilitychange', function () { if (!document.hidden) { check(); } });
+            })();
+        </script>'''
 
 
 def _job_id(url):
@@ -348,6 +392,7 @@ def redirect_handler_factory(url, token='', pin=''):
     fragment = url.split('#', 1)[1] if '#' in url else ''
     # a tab of an earlier job (another site) can still send its result - only this job's result counts
     jobId = _job_id(url)
+    runId = binascii.hexlify(os.urandom(8)).decode('ascii')  # this run of the server (captcha jobs have no id of their own)
     if fragment.startswith('e2itcf'):
         job_type = 'cloudflare'
     elif fragment.startswith('e2itck'):
@@ -365,6 +410,9 @@ def redirect_handler_factory(url, token='', pin=''):
     if job_type == 'nav' and '&l=1' in fragment:
         needs.append('navload')
         minVersion = max(minVersion, MIN_NAV_LOAD_EXTENSION_VERSION)
+    if job_type == 'nav' and '&m=' in fragment:
+        needs.append('navmedia')
+        minVersion = max(minVersion, MIN_NAV_MEDIA_EXTENSION_VERSION)
     minVersionStr = '.'.join(str(part) for part in minVersion)
     to_write = '''
 <!doctype html>
@@ -386,7 +434,7 @@ def redirect_handler_factory(url, token='', pin=''):
 ''' % (html_escape(token, quote=True), _json_for_html({k: T(k) for k in DEFAULT_TEXTS if k.startswith('x_')}), minVersionStr,
            (' data-mye2i-needs="%s"' % ' '.join(needs)) if needs else '',
            html_escape(T('extension_outdated', minVersionStr)), UPDATE_URL, H('extension_download'),
-           html_escape(url, quote=True), H('job_' + job_type), _build_debug_block(url),
+           html_escape(url, quote=True), H('job_' + job_type), _build_debug_block(url) + _JOB_CHECK_SCRIPT % {'run': runId, 'path': JOB_PATH, 'token': _url_quote(token, safe=''), 'ended': _json_for_html(T('status_ended'))},
            _FEATURE_CHECK_SCRIPT if needs else '')
 
     relay_page = to_write.encode('utf-8')
@@ -512,8 +560,31 @@ def redirect_handler_factory(url, token='', pin=''):
             self.end_headers()
             self.wfile.write(body)
 
+        def log_request(self, code='-', size='-'):
+            # (every open start page asks every 3 s)
+            if urlsplit(getattr(self, 'path', '')).path != JOB_PATH:
+                SimpleHTTPRequestHandler.log_request(self, code, size)
+
         def _query(self):
             return parse_qs(urlsplit(self.path).query)
+
+        def _result(self, token):
+            # answers the request too: "OLD_JOB" for a result that is not taken, the extension then does not say "Done"
+            # (a plain word: the reply must never repeat the request, that would reflect the token/query back)
+            resultJob = result_job_id(token) if token is not None else ''
+            self._reply('OLD_JOB' if jobId and resultJob and resultJob != jobId else 'OK')
+            if token is None:
+                return
+            if jobId and resultJob and resultJob != jobId:
+                print('[MyE2i-Browser] result of an older job ignored (job %s, this job %s)' % (resultJob, jobId))
+                sys.stdout.flush()
+                updateStatus('status', 'MyE2i sent the result of an older job - reload the start page in the browser and press the button again.')
+                return
+            siteError = result_site_error(token)
+            if siteError:
+                print('[MyE2i-Browser] Cloudflare error page %s instead of the site - nothing solved' % siteError)
+                sys.stdout.flush()
+            updateStatus('captcha_result', token)
 
         def do_GET(self):
             # Route on the exact path component only (never on the whole
@@ -537,24 +608,14 @@ def redirect_handler_factory(url, token='', pin=''):
                 # meta tag in the page says the same for browsers that ignore the header
                 self._reply(relay_page, 'text/html; charset=utf-8', [('Referrer-Policy', 'no-referrer')])
                 return
+            if route == JOB_PATH:
+                if self._authorized():
+                    self._reply(runId, headers=[('Cache-Control', 'no-store')])
+                return
             if route == '/response':
                 if not self._authorized():
                     return
-                # (a plain "OK": the reply must never repeat the request, that would reflect the token/query back)
-                self._reply('OK')
-                token = self._query().get('token', [None])[0]
-                if token is not None:
-                    resultJob = result_job_id(token)
-                    if jobId and resultJob and resultJob != jobId:
-                        print('[MyE2i-Browser] result of an older job ignored (job %s, this job %s)' % (resultJob, jobId))
-                        sys.stdout.flush()
-                        updateStatus('status', 'MyE2i sent the result of an older job - start the job again.')
-                        return
-                    siteError = result_site_error(token)
-                    if siteError:
-                        print('[MyE2i-Browser] Cloudflare error page %s instead of the site - nothing solved' % siteError)
-                        sys.stdout.flush()
-                    updateStatus('captcha_result', token)
+                self._result(self._query().get('token', [None])[0])
                 return
             if route == '/debug':
                 if not self._authorized():
@@ -592,13 +653,14 @@ def redirect_handler_factory(url, token='', pin=''):
             SimpleHTTPRequestHandler.do_GET(self)
 
         def do_POST(self):
-            # Only /debugdump is handled: the extension's debug snapshot
+            # /response: a result too long for an address (playlist and key of
+            # a NAV job). /debugdump: the extension's debug snapshot
             # (rendered DOM, network log, ...) arrives here as the request
             # body, is saved to DEBUG_DUMP_DIR and mirrored into stdout so
             # it lands in the box debug log. The route is matched on the
             # exact path, same as do_GET.
             route = urlsplit(self.path).path
-            if route != '/debugdump':
+            if route not in ('/debugdump', '/response'):
                 self.send_error(404)
                 return
             if not self._authorized():
@@ -610,10 +672,13 @@ def redirect_handler_factory(url, token='', pin=''):
             if length < 0:
                 self.send_error(411)
                 return
-            if length > DEBUG_DUMP_MAX_BYTES:
+            if length > (RESPONSE_MAX_BYTES if route == '/response' else DEBUG_DUMP_MAX_BYTES):
                 self.send_error(413)
                 return
             body = self.rfile.read(length)
+            if route == '/response':
+                self._result(body.decode('ascii', 'replace'))
+                return
             name = self._query().get('name', ['dump'])[0]
             self._reply('OK')
             _save_and_log_dump(name, body.decode('utf-8', 'replace'))
@@ -677,6 +742,9 @@ if __name__ == "__main__":
             if navJob.get('load'):
                 # the tab loads the found link; "fetch": a request of that page whose answer comes back (1.23)
                 fragment += '&l=1' + ('&x=' + b64param(navJob['fetch']) if navJob.get('fetch') else '')
+            if navJob.get('media'):
+                # where the page's player keeps its playlist and key: JSON {"object", "playlist", "key", ...} (1.26)
+                fragment += '&m=' + b64param(json.dumps(navJob['media']))
             fragment += refParam
             httpd = ThreadedServer((IP, PORT), redirect_handler_factory(fragment, sessionToken, sessionPin))
         else:
