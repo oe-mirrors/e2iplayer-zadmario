@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: IPTVPlayer\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 22:18+0100\n"
+"POT-Creation-Date: 2026-12-29 22:27+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: MCelliot_g <mcelliot_g@hotmail.com>\n"
 "Language-Team: IPTVPlayer\n"
@@ -1271,6 +1271,9 @@ msgstr "Δεν ήταν δυνατή η ανάγνωση της λίστας δ�
 msgid "Could not resolve host."
 msgstr "Δεν ήταν δυνατή η επίλυση του host."
 
+msgid "Could not resolve proxy."
+msgstr "Δεν ήταν δυνατή η επίλυση του διακομιστή μεσολάβησης."
+
 msgid "Could not sort the user links."
 msgstr "Δεν ήταν δυνατή η ταξινόμηση των συνδέσμων χρήστη."
 
@@ -2356,6 +2359,10 @@ msgstr "Η μορφή 'wmv' έχει αποκλειστεί στις ρυθμί�
 
 msgid "Formations"
 msgstr "Σχηματισμοί"
+
+#, python-format
+msgid "Found by E2iPlayer: %s"
+msgstr "Διαπιστώθηκε από το E2iPlayer: %s"
 
 msgid "Free"
 msgstr "Δωρεάν"
@@ -3467,8 +3474,8 @@ msgstr ""
 msgid "MyE2i script finished."
 msgstr "Το script MyE2i ολοκληρώθηκε."
 
-msgid "MyE2i sent the result of an older job - start the job again."
-msgstr "Το MyE2i έστειλε το αποτέλεσμα μιας παλαιότερης εργασίας - Ξεκινήστε ξανά την εργασία."
+msgid "MyE2i sent the result of an older job - reload the start page in the browser and press the button again."
+msgstr "Το MyE2i έστειλε το αποτέλεσμα μιας παλαιότερης εργασίας - Επαναφορτώστε τη σελίδα έναρξης στο πρόγραμμα περιήγησης και πατήστε ξανά το κουμπί."
 
 msgid "MyE2i: open the page in the browser"
 msgstr "MyE2i: Άνοιγμα της σελίδας στον περιηγητή"
@@ -4458,6 +4465,10 @@ msgstr "Επανάληψη"
 msgid "Replays & highlights"
 msgstr "Επαναλήψεις & στιγμιότυπα"
 
+#, python-format
+msgid "Reported by the host: %s"
+msgstr "Αναφορά από τον host: %s"
+
 msgid "Reset State"
 msgstr "Επαναφορά κατάστασης"
 
@@ -4479,6 +4490,9 @@ msgid ""
 msgstr ""
 "Αποτυχία επίλυσης reCaptcha με %s!\n"
 "\n"
+
+msgid "Restart"
+msgstr "Επανεκκίνηση"
 
 msgid "Restart Enigma2 (GUI) to load the new PyCurl."
 msgstr "Επανεκκινήστε το Enigma2 (GUI) για να φορτωθεί το νέο PyCurl."
@@ -4528,6 +4542,12 @@ msgstr "URL ρωσικού διακομιστή proxy"
 
 msgid "SONGS"
 msgstr "ΤΡΑΓΟΥΔΙΑ"
+
+msgid "SSL connect error."
+msgstr "Σφάλμα σύνδεσης SSL."
+
+msgid "SSL verification failure."
+msgstr "Αποτυχία επαλήθευσης SSL."
 
 msgid "STARTED"
 msgstr "ΞΕΚΙΝΗΣΕ"
@@ -4802,6 +4822,9 @@ msgstr "Διακομιστής"
 
 msgid "Server return 404 - Not Found."
 msgstr "Ο διακομιστής επέστρεψε 404 - Δεν βρέθηκε."
+
+msgid "Server returned nothing."
+msgstr "Ο διακομιστής δεν επέστρεψε τίποτα."
 
 #, python-format
 msgid "Server time: %s"
@@ -5590,6 +5613,9 @@ msgstr "Ο διακομιστής δεν έστειλε αρχείο υποτί�
 msgid "The service \"%s\" is protected by a PIN, open it on the receiver."
 msgstr "Η υπηρεσία \"%s\" προστατεύεται με PIN, ανοίξτε την στον δέκτη."
 
+msgid "The service is overloaded. Please try again later."
+msgstr "Η υπηρεσία είναι υπερφορτωμένη. Παρακαλώ δοκιμάστε ξανά αργότερα."
+
 #, python-format
 msgid "The site blocks this receiver's network or country (%s) - a browser check does not help here, a VPN may."
 msgstr "Ο ιστότοπος αποκλείει το δίκτυο ή τη χώρα του δέκτη (%s) - Ο έλεγχος μέσω περιηγητή δεν βοηθά εδώ, ίσως χρειαστεί VPN."
@@ -5723,11 +5749,17 @@ msgstr "Αυτός ο host έχει ήδη προστεθεί σε αυτή τη
 msgid "This is paid content of PZPN+, it needs a purchase on the website."
 msgstr "Αυτό είναι περιεχόμενο επί πληρωμή του PZPN+, απαιτείται αγορά από τον ιστότοπο."
 
+msgid "This job has ended. The page reloads by itself as soon as the box asks again."
+msgstr "Αυτή η εργασία έχει τελειώσει. Η σελίδα επαναφορτώνεται αυτόματα μόλις ο δέκτης στείλει νέο αίτημα."
+
 msgid "This mix is only available with a Mixcloud Select subscription."
 msgstr "Αυτή η μείξη είναι διαθέσιμη μόνο με συνδρομή Mixcloud Select."
 
 msgid "This player is not available any more - reload the links."
 msgstr "Αυτό το πρόγραμμα αναπαραγωγής δεν είναι πλέον διαθέσιμο - Φορτώστε ξανά τους συνδέσμους."
+
+msgid "This result belongs to an earlier job - the box did not take it. Reload this page (F5) and press the button again."
+msgstr "Αυτό το αποτέλεσμα ανήκει σε προηγούμενη εργασία - Ο δέκτης δεν το δέχτηκε. Επαναφορτώστε αυτή τη σελίδα (F5) και πατήστε ξανά το κουμπί."
 
 msgid "This section is no longer on the main page."
 msgstr "Αυτή η ενότητα δεν βρίσκεται πλέον στην αρχική σελίδα."
@@ -5743,6 +5775,9 @@ msgstr "Αυτό το βίντεο έχει διαγραφεί."
 
 msgid "This video is Premium-only content."
 msgstr "Αυτό το βίντεο είναι διαθέσιμο μόνο για Premium."
+
+msgid "This video is a private video."
+msgstr "Αυτό το βίντεο είναι ιδιωτικό βίντεο."
 
 msgid "This video is only on hosters E2iPlayer cannot play."
 msgstr "Αυτό το βίντεο υπάρχει μόνο σε hosters που δεν μπορεί να αναπαράγει το E2iPlayer."

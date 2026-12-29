@@ -9,7 +9,7 @@ from Plugins.Extensions.IPTVPlayer.tools.iptvtools import printDBG, printExc, re
                                                         IsExecutable, iptv_system, GetTmpDir, GetFFmpegPath
 from Plugins.Extensions.IPTVPlayer.components.asynccall import IsMainThread, IsThreadTerminated, SetThreadKillable, iptv_execute
 from Plugins.Extensions.IPTVPlayer.tools.e2ijs import js_execute_ext
-from Plugins.Extensions.IPTVPlayer.libs import curlimpersonate, ph
+from Plugins.Extensions.IPTVPlayer.libs import curlimpersonate, hostererrors, ph
 from Plugins.Extensions.IPTVPlayer.libs.e2ijson import loads as json_loads, dumps as json_dumps
 ###################################################
 from Plugins.Extensions.IPTVPlayer.p2p3.manipulateStrings import ensure_binary, strDecode, iterDictItems, ensure_str
@@ -180,6 +180,9 @@ _cookieGateDomains = set()
 # the host kept asking the old domain, 403 after every solve). Old host -> (scheme, new host) for this session;
 # every later getPage() / saveWebFile() / getPageCFProtection() to the old host goes to the new one
 _movedHosts = {}
+# pycurl requests without a timeout of their own: a dead server kept "Loading" on the screen for more than two minutes.
+# Only the connection is limited, a slow answer may still take its time
+DEFAULT_CONNECT_TIMEOUT = 30
 
 
 def _movedUrl(url, browserUrl):
@@ -1255,6 +1258,8 @@ class common:
                 curlSession.setopt(pycurl.LOW_SPEED_LIMIT, 10) # in bytes
                 # set maximum time the request is allowed to take
                 #curlSession.setopt(pycurl.TIMEOUT, 300) # in seconds
+            else:
+                curlSession.setopt(pycurl.CONNECTTIMEOUT, DEFAULT_CONNECT_TIMEOUT)
 
             if not params.get('no_redirection', False):
                 curlSession.setopt(pycurl.FOLLOWLOCATION, 1)
@@ -1790,6 +1795,13 @@ class common:
         return None
 
     def getPage(self, url, addParams={}, post_data=None):
+        metaBefore = self.meta
+        sts, data = self._getPage(url, addParams, post_data)
+        # libs/hostererrors.py: why a hoster gave no link (a request that never started left the old metadata)
+        hostererrors.noteAnswer(url, addParams, sts, data, self.meta if self.meta is not metaBefore else None)
+        return sts, data
+
+    def _getPage(self, url, addParams={}, post_data=None):
         ''' wraps getURLRequestData, a refused request is asked once more as Chrome (curl-impersonate) '''
         if _movedHosts:
             url = _applyMovedHost(url)  # a site found on its new domain this session (getPageCFProtection)
@@ -1941,11 +1953,13 @@ class common:
             elif 'SSL' in errorMsg or 'unknown url type: https' in errorMsg: #GET_SERVER_HELLO
                 self.reportHttpsError('other', url, errorMsg)
 
+            self.meta['request_error'] = hostererrors.requestErrorKind(e)
             response = None
             status = False
 
-        except Exception:
+        except Exception as e:
             printExc()
+            self.meta['request_error'] = hostererrors.requestErrorKind(e)
             response = None
             status = False
 

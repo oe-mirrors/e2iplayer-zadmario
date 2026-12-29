@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 22:18+0100\n"
+"POT-Creation-Date: 2026-12-29 22:27+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1256,6 +1256,9 @@ msgstr ""
 msgid "Could not resolve host."
 msgstr ""
 
+msgid "Could not resolve proxy."
+msgstr ""
+
 msgid "Could not sort the user links."
 msgstr ""
 
@@ -2292,6 +2295,10 @@ msgid "Format 'wmv' blocked in configuration."
 msgstr ""
 
 msgid "Formations"
+msgstr ""
+
+#, python-format
+msgid "Found by E2iPlayer: %s"
 msgstr ""
 
 msgid "Free"
@@ -3386,7 +3393,7 @@ msgstr ""
 msgid "MyE2i script finished."
 msgstr ""
 
-msgid "MyE2i sent the result of an older job - start the job again."
+msgid "MyE2i sent the result of an older job - reload the start page in the browser and press the button again."
 msgstr ""
 
 msgid "MyE2i: open the page in the browser"
@@ -4360,6 +4367,10 @@ msgstr ""
 msgid "Replays & highlights"
 msgstr ""
 
+#, python-format
+msgid "Reported by the host: %s"
+msgstr ""
+
 msgid "Reset State"
 msgstr ""
 
@@ -4376,6 +4387,9 @@ msgstr ""
 msgid ""
 "Resolving reCaptcha with %s failed!\n"
 "\n"
+msgstr ""
+
+msgid "Restart"
 msgstr ""
 
 msgid "Restart Enigma2 (GUI) to load the new PyCurl."
@@ -4423,6 +4437,12 @@ msgid "Russian proxy server url"
 msgstr ""
 
 msgid "SONGS"
+msgstr ""
+
+msgid "SSL connect error."
+msgstr ""
+
+msgid "SSL verification failure."
 msgstr ""
 
 msgid "STARTED"
@@ -4695,6 +4715,9 @@ msgid "Server"
 msgstr ""
 
 msgid "Server return 404 - Not Found."
+msgstr ""
+
+msgid "Server returned nothing."
 msgstr ""
 
 #, python-format
@@ -5454,6 +5477,9 @@ msgstr ""
 msgid "The service \"%s\" is protected by a PIN, open it on the receiver."
 msgstr ""
 
+msgid "The service is overloaded. Please try again later."
+msgstr ""
+
 #, python-format
 msgid "The site blocks this receiver's network or country (%s) - a browser check does not help here, a VPN may."
 msgstr ""
@@ -5583,10 +5609,16 @@ msgstr ""
 msgid "This is paid content of PZPN+, it needs a purchase on the website."
 msgstr ""
 
+msgid "This job has ended. The page reloads by itself as soon as the box asks again."
+msgstr ""
+
 msgid "This mix is only available with a Mixcloud Select subscription."
 msgstr ""
 
 msgid "This player is not available any more - reload the links."
+msgstr ""
+
+msgid "This result belongs to an earlier job - the box did not take it. Reload this page (F5) and press the button again."
 msgstr ""
 
 msgid "This section is no longer on the main page."
@@ -5602,6 +5634,9 @@ msgid "This video has been deleted."
 msgstr ""
 
 msgid "This video is Premium-only content."
+msgstr ""
+
+msgid "This video is a private video."
 msgstr ""
 
 msgid "This video is only on hosters E2iPlayer cannot play."

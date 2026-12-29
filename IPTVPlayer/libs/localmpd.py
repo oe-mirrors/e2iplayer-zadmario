@@ -3,6 +3,7 @@
 # audio file per language (each a whole file, read with HTTP ranges), served on 127.0.0.1 - exteplayer3 lists every
 # audio AdaptationSet with its lang and switches between them, with -x it only gets one separate audio file. A local
 # .mpd file does not work (FFmpeg's dash demuxer refuses file:// segments), http does. Python 2 and 3.
+# localTextUrl(): the same for any text, e.g. a playlist a resolver puts together.
 import hashlib
 import re
 import threading
@@ -18,7 +19,7 @@ except ImportError:  # Python 2
 from Plugins.Extensions.IPTVPlayer.tools.iptvtools import printDBG, printExc
 
 MPD_NS = 'urn:mpeg:dash:schema:mpd:2011'
-MAX_ENTRIES = 16
+MAX_ENTRIES = 32
 
 _lock = threading.Lock()
 _server = None
@@ -39,13 +40,13 @@ class _Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         token = self.path.split('?', 1)[0].rsplit('/', 1)[-1].split('.', 1)[0]
         with _lock:
-            body = _entries.get(token)
+            body, mime = _entries.get(token, (None, ''))
         if body is None:
             self.send_error(404)
             return
         try:
             self.send_response(200)
-            self.send_header('Content-Type', 'application/dash+xml')
+            self.send_header('Content-Type', mime)
             self.send_header('Content-Length', str(len(body)))
             self.send_header('Cache-Control', 'no-cache')
             self.end_headers()
@@ -121,26 +122,32 @@ def multiAudioMpd(meta):
     return '\n'.join(lines)
 
 
-def localMultiAudioUrl(meta):
-    # http://127.0.0.1:<port>/mpd/<token>.mpd serving multiAudioMpd(meta), None when there is none or the server
-    # cannot be started
-    text = multiAudioMpd(meta)
-    if not text:
-        return None
+def localTextUrl(name, text, ext, mime):
+    # http://127.0.0.1:<port>/mpd/<token>.<ext> serving a text (or bytes), None when the server cannot be started.
+    # The same name again replaces the text
     body = text if isinstance(text, bytes) else text.encode('utf-8')
-    token = hashlib.md5(body).hexdigest()[:20]
+    token = hashlib.md5(name.encode('utf-8')).hexdigest()[:20]
     try:
         with _lock:
             if token in _order:
                 _order.remove(token)
             _order.append(token)
-            _entries[token] = body
+            _entries[token] = (body, mime)
             while len(_order) > MAX_ENTRIES:
                 _entries.pop(_order.pop(0), None)
             server = _startServer()
-        url = 'http://127.0.0.1:%d/mpd/%s.mpd' % (server.server_address[1], token)
-        printDBG('localmpd: %d audio languages %s -> %s' % (len(meta['iptv_player_audios']), [a.get('lang') for a in meta['iptv_player_audios']], url))
-        return url
+        return 'http://127.0.0.1:%d/mpd/%s.%s' % (server.server_address[1], token, ext)
     except Exception:
         printExc()
         return None
+
+
+def localMultiAudioUrl(meta):
+    # the address serving multiAudioMpd(meta), None when there is none or the server cannot be started
+    text = multiAudioMpd(meta)
+    if not text:
+        return None
+    url = localTextUrl(hashlib.md5(text if isinstance(text, bytes) else text.encode('utf-8')).hexdigest(), text, 'mpd', 'application/dash+xml')
+    if url:
+        printDBG('localmpd: %d audio languages %s -> %s' % (len(meta['iptv_player_audios']), [a.get('lang') for a in meta['iptv_player_audios']], url))
+    return url

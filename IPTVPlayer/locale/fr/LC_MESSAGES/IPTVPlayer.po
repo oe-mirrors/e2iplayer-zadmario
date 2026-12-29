@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: iptvplayer-for-e 2\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 22:18+0100\n"
+"POT-Creation-Date: 2026-12-29 22:27+0100\n"
 "PO-Revision-Date: 2018-07-28 16:39+0200\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -1272,6 +1272,9 @@ msgstr "Impossible de lire la liste des serveurs de la page."
 msgid "Could not resolve host."
 msgstr "Impossible de résoudre l'hôte."
 
+msgid "Could not resolve proxy."
+msgstr "Impossible de résoudre le proxy."
+
 msgid "Could not sort the user links."
 msgstr "Impossible de trier les liens utilisateur."
 
@@ -2357,6 +2360,10 @@ msgstr "Format 'wmv' bloqué dans la configuration."
 
 msgid "Formations"
 msgstr "Formations"
+
+#, python-format
+msgid "Found by E2iPlayer: %s"
+msgstr "Constaté par E2iPlayer : %s"
 
 msgid "Free"
 msgstr "Gratuit"
@@ -3468,8 +3475,8 @@ msgstr ""
 msgid "MyE2i script finished."
 msgstr "Script MyE2i terminé."
 
-msgid "MyE2i sent the result of an older job - start the job again."
-msgstr "MyE2i a envoyé le résultat d'une tâche plus ancienne - relancez la tâche."
+msgid "MyE2i sent the result of an older job - reload the start page in the browser and press the button again."
+msgstr "MyE2i a envoyé le résultat d'une tâche plus ancienne - rechargez la page de démarrage dans le navigateur et appuyez de nouveau sur le bouton."
 
 msgid "MyE2i: open the page in the browser"
 msgstr "MyE2i : ouvrir la page dans le navigateur"
@@ -4459,6 +4466,10 @@ msgstr "Rediffusion"
 msgid "Replays & highlights"
 msgstr "Rediffusions et temps forts"
 
+#, python-format
+msgid "Reported by the host: %s"
+msgstr "Signalé par le host : %s"
+
 msgid "Reset State"
 msgstr "Réinitialiser l'état"
 
@@ -4480,6 +4491,9 @@ msgid ""
 msgstr ""
 "Résoudre reCaptcha avec %s a échoué !\n"
 "\n"
+
+msgid "Restart"
+msgstr "Relancer"
 
 msgid "Restart Enigma2 (GUI) to load the new PyCurl."
 msgstr "Redémarrez Enigma2 (GUI) pour charger le nouveau PyCurl."
@@ -4529,6 +4543,12 @@ msgstr "url du serveur proxy russe"
 
 msgid "SONGS"
 msgstr "CHANSONS"
+
+msgid "SSL connect error."
+msgstr "Erreur de connexion SSL."
+
+msgid "SSL verification failure."
+msgstr "Échec de la vérification SSL."
 
 msgid "STARTED"
 msgstr "DÉMARRÉ"
@@ -4803,6 +4823,9 @@ msgstr "Serveur"
 
 msgid "Server return 404 - Not Found."
 msgstr "Le serveur a renvoyé 404 - Introuvable."
+
+msgid "Server returned nothing."
+msgstr "Le serveur n'a rien renvoyé."
 
 #, python-format
 msgid "Server time: %s"
@@ -5590,6 +5613,9 @@ msgstr "Le serveur n'a envoyé aucun fichier de sous-titres."
 msgid "The service \"%s\" is protected by a PIN, open it on the receiver."
 msgstr "Le service \"%s\" est protégé par un code PIN, ouvrez-le sur le récepteur."
 
+msgid "The service is overloaded. Please try again later."
+msgstr "Le service est surchargé. Veuillez réessayer plus tard."
+
 #, python-format
 msgid "The site blocks this receiver's network or country (%s) - a browser check does not help here, a VPN may."
 msgstr "Le site bloque le réseau ou le pays de ce récepteur (%s) - une vérification par navigateur n'y change rien, un VPN peut aider."
@@ -5723,11 +5749,17 @@ msgstr "Cet hôte a déjà été ajouté à ce groupe."
 msgid "This is paid content of PZPN+, it needs a purchase on the website."
 msgstr "Il s'agit d'un contenu payant de PZPN+, il doit être acheté sur le site web."
 
+msgid "This job has ended. The page reloads by itself as soon as the box asks again."
+msgstr "Cette tâche est terminée. La page se recharge d'elle-même dès que la box envoie une nouvelle demande."
+
 msgid "This mix is only available with a Mixcloud Select subscription."
 msgstr "Ce mix n'est disponible qu'avec un abonnement Mixcloud Select."
 
 msgid "This player is not available any more - reload the links."
 msgstr "Ce lecteur n'est plus disponible - rechargez les liens."
+
+msgid "This result belongs to an earlier job - the box did not take it. Reload this page (F5) and press the button again."
+msgstr "Ce résultat appartient à une tâche précédente - la box ne l'a pas accepté. Rechargez cette page (F5) et appuyez de nouveau sur le bouton."
 
 msgid "This section is no longer on the main page."
 msgstr "Cette rubrique n'est plus sur la page principale."
@@ -5743,6 +5775,9 @@ msgstr "Cette vidéo a été supprimée."
 
 msgid "This video is Premium-only content."
 msgstr "Cette vidéo est un contenu réservé aux membres Premium."
+
+msgid "This video is a private video."
+msgstr "Cette vidéo est une vidéo privée."
 
 msgid "This video is only on hosters E2iPlayer cannot play."
 msgstr "Cette vidéo se trouve uniquement sur des hébergeurs qu'E2iPlayer ne peut pas lire."
