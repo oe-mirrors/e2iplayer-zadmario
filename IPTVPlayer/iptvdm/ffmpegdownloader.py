@@ -81,6 +81,7 @@ from Components.config import config
 from enigma import eConsoleAppContainer
 import re
 import datetime
+import subprocess
 ###################################################
 
 
@@ -217,6 +218,26 @@ class FFMPEGDownloader(BaseDownloader, SidecarMixin):
     def getName(self):
         return "ffmpeg"
 
+    # major version by ffmpeg path, 0 = unknown (a git build, no output)
+    ffmpegMajors = {}
+
+    @classmethod
+    def ffmpegMajor(cls, versionText=None):
+        # versionText: the output of "ffmpeg -version" when it is there already, else ffmpeg is asked once
+        path = DMHelper.GET_FFMPEG_PATH()
+        if versionText is None:
+            if path in cls.ffmpegMajors:
+                return cls.ffmpegMajors[path]
+            versionText = ''
+            try:
+                proc = subprocess.Popen([path, '-version'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, close_fds=True)
+                versionText = proc.communicate()[0]
+            except Exception:
+                printExc()
+        found = re.search(r'ffmpeg version n?([0-9]+)\.', ensure_str(versionText or '', errors='ignore'))
+        cls.ffmpegMajors[path] = int(found.group(1)) if found else 0
+        return cls.ffmpegMajors[path]
+
     def isWorkingCorrectly(self, callBackFun):
         self.iptv_sys = iptv_system(DMHelper.GET_FFMPEG_PATH() + " -version 2>&1 ", boundFunction(self._checkWorkingCallBack, callBackFun))
 
@@ -232,6 +253,8 @@ class FFMPEGDownloader(BaseDownloader, SidecarMixin):
                 reason = _('Utility "%s" can not be found.') % ffmpegBinaryName
             else:
                 reason = data
+        else:
+            self.ffmpegMajor(data)
         self.iptv_sys = None
         callBackFun(sts, reason)
 
@@ -287,7 +310,11 @@ class FFMPEGDownloader(BaseDownloader, SidecarMixin):
                     elif key == 'User-Agent':
                         cmdTab.extend(['-user_agent', meta[key]])
                     elif key == 'Referer':
-                        cmdTab.extend(['-referer', meta[key]])
+                        if 0 < self.ffmpegMajor() < 4:
+                            # fix 291226: ffmpeg before 4.0 (DreamOS 3.0, VTi 15 3.4) has no -referer: "Option not found"
+                            headers.append('%s: %s' % (key, meta[key]))
+                        else:
+                            cmdTab.extend(['-referer', meta[key]])
                     elif key == 'http_proxy':
                         # the proxy was ignored here (also used for the HLS / DASH segments)
                         cmdTab.extend(['-http_proxy', meta[key]])
