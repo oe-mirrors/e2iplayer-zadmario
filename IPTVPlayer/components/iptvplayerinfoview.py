@@ -50,7 +50,7 @@ from Plugins.Extensions.IPTVPlayer.tools.iptvtools import (
     printDBG, printExc, iptv_system, eConnectCallback, formatBytes, GetImageName,
     GetIPTVPlayerVersion, GetIPTVPlayerComitStamp, GetShortPythonVersion,
     GetConfigDir, GetTmpDir, GetDebugLogPath, GetFFmpegPath, GetFFprobePath, GetQjsPath, GetLsdirPath, GetBinDir, GetPluginDir,
-    IsExecutable, Which, defaultToolPath,
+    IsExecutable, Which, defaultToolPath, GetGstIfdSrc,
 )
 ###################################################
 
@@ -314,6 +314,33 @@ def _clock():
     return text
 
 
+def gstreamerVersion(names):
+    # libgstreamer-1.0.so.0.1402.0 -> "1.14.2": the library is named after the release (minor * 100 + micro)
+    for name in names:
+        found = re.search(r"libgstreamer-1\.0\.so\.0\.([0-9]+)\.[0-9]+$", name)
+        if found:
+            return "1.%d.%d" % divmod(int(found.group(1)), 100)
+    return "0.10" if any("libgstreamer-0.10.so" in name for name in names) else ""
+
+
+def _gstreamer():
+    names = []
+    for folder in ("/usr/lib", "/usr/lib64"):
+        try:
+            names.extend(sorted(x for x in os.listdir(folder) if x.startswith("libgstreamer-")))
+        except Exception:
+            pass
+    return gstreamerVersion(names)
+
+
+def _glibc():
+    try:
+        # 2 = _CS_GNU_LIBC_VERSION, some Python 2.7 builds do not know the name (VTi)
+        return os.confstr(2).split()[-1]
+    except Exception:
+        return "?"
+
+
 def _ipv6():
     # in use when the box has a global IPv6 address and a default route that is not on lo
     try:
@@ -464,29 +491,14 @@ class _SystemInfo(object):
             return _("not installed (urllib is used)")
 
     def _ifdsrcState(self, pkg):
-        # gstplayer only buffers via ifd:// with this GStreamer plugin: the opkg package, or the file
-        # the setup / a feed install puts there
-        path = ''
-        for candidate in ('/usr/lib/gstreamer-1.0/libgstifdsrc.so', '/usr/lib64/gstreamer-1.0/libgstifdsrc.so'):
-            if os.path.isfile(candidate):
-                path = candidate
-                break
-        if pkg:
-            state = pkg[0].split(" - ", 1)[-1]
-        elif path:
-            state = "%s (%s)" % (_("installed"), path)
-        else:
-            return _("not installed")
-        # GStreamer >= 1.14 finds a plugin only by gst_plugin_<file name>_get_desc; builds declared as
-        # "plugin" export gst_plugin_plugin_get_desc and get blacklisted (as python3's GetGstIfdSrc)
-        try:
-            with open(path, 'rb') as f:
-                data = f.read()
-            if not any(symbol in data for symbol in (b'gst_plugin_ifdsrc_get_desc', b'gst_plugin_desc\x00')):
-                state = "%s (%s)" % (state, _("not loadable"))
-        except Exception:
-            pass
-        return state
+        # gstplayer only buffers via ifd:// when the plugin is loadable
+        path, usable = GetGstIfdSrc()
+        if not path:
+            # the feed's plugin is built against 1.14, the setup leaves it out on an older GStreamer
+            minor = re.match(r"1\.([0-9]+)\.", _gstreamer())
+            return _("not installed") + (" (GStreamer < 1.14)" if minor and int(minor.group(1)) < 14 else "")
+        state = pkg[0].split(" - ", 1)[-1] if pkg else "%s (%s)" % (_("installed"), path)
+        return state if usable else "%s (%s)" % (state, _("not loadable"))
 
     def _moduleVersion(self, name, oldVersionAttr=""):
         # oldVersionAttr: where old releases keep the version (Pillow < 6: PILLOW_VERSION)
@@ -742,6 +754,7 @@ class _SystemInfo(object):
         if tool("exteplayer3")[1]:
             # the PNG subtitle renderer of exteplayer3 (a library: shown with its path, no version)
             out.append(row("exteplayer3png.so", path_val("extpng", _("not installed (no image subtitles in exteplayer3)"))))
+        out.append(row("GStreamer", _gstreamer() or notInstalled))
         out.append(row("gstplayer", ver_line("gstplayer", playerMissing)))
         out.append(row("gstplayer2", ver_line("gstplayer2", playerMissing)))
         out.append(row("gst-ifdsrc", self._ifdsrcState(sections.get("ifdsrc") or [])))
@@ -777,6 +790,7 @@ class _SystemInfo(object):
         uname = os.uname()
         row("CPU", uname[4])
         row("Kernel", uname[2])
+        row("glibc", _glibc())
         row(_("RAM"), _ram())
         row(_("Time"), _clock())
         row("IPv6", _ipv6())

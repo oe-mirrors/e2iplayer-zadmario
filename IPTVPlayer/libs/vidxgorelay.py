@@ -5,14 +5,24 @@
 # minutes: localUrl() serves the media playlist on 127.0.0.1 with local segment paths, each segment is fetched with
 # the current token (a new one is asked for when less than REMINT_BEFORE seconds are left) and passed through.
 # The CDN wants Referer = the player + Sec-Fetch-Dest / Sec-Fetch-Site and refuses ffmpeg's own UA (Lavf).
+# Python 2 and 3.
 import hashlib
 import json
 import re
 import ssl
+import sys
 import threading
 import time
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.request import Request, urlopen
+from collections import OrderedDict
+
+try:
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    from socketserver import ThreadingMixIn
+    from urllib.request import Request, urlopen
+except ImportError:  # Python 2
+    from BaseHTTPServer import BaseHTTPRequestHandler, HTTPServer
+    from SocketServer import ThreadingMixIn
+    from urllib2 import Request, urlopen
 
 from Plugins.Extensions.IPTVPlayer.tools.iptvtools import printDBG, printExc
 
@@ -26,13 +36,26 @@ READ_BLOCK = 64 * 1024
 
 _lock = threading.Lock()
 _server = None
-_entries = {}
+_entries = OrderedDict()  # the oldest one goes first, a plain dict has no order on Python 2
+
+# Python 2: URLError, HTTPError and socket errors are IOErrors, not OSErrors (Python 3: the same class)
+NET_ERRORS = (OSError, IOError)
+
+
+class _ThreadingServer(ThreadingMixIn, HTTPServer):
+    daemon_threads = True
+
+    def handle_error(self, request, client_address):
+        # the player closed the connection; the default prints a traceback (Python 2: at every stop)
+        printDBG("vidxgo: connection ended: %s" % sys.exc_info()[1])
 
 
 def _open(url, headers, timeout=20):
     # like pCommon on the box: no certificate check (many images ship no CA bundle)
-    ctx = ssl._create_unverified_context()  # NOSONAR - same as the plugin's other requests, receivers lack CA certificates
-    return urlopen(Request(url, headers=headers), timeout=timeout, context=ctx)
+    kwargs = {}
+    if hasattr(ssl, "_create_unverified_context"):  # Python 2 before 2.7.9 has none and checks nothing
+        kwargs["context"] = ssl._create_unverified_context()  # NOSONAR - same as the plugin's other requests, receivers lack CA certificates
+    return urlopen(Request(url, headers=headers), timeout=timeout, **kwargs)
 
 
 def videoPath(url):
@@ -120,7 +143,7 @@ class _Handler(BaseHTTPRequestHandler):
             return
         try:
             self.send_error(status)
-        except OSError:
+        except NET_ERRORS:
             printDBG("vidxgo: request closed by the player")
 
     def do_GET(self):
@@ -141,7 +164,7 @@ class _Handler(BaseHTTPRequestHandler):
                 self.wfile.write(body)
                 return
             self._segment(entry, parts[3])
-        except OSError as e:
+        except NET_ERRORS as e:
             if self.answered:
                 printDBG("vidxgo: request closed by the player")
             else:
@@ -166,7 +189,7 @@ class _Handler(BaseHTTPRequestHandler):
                 # 403: the token ran out early - one more try with a new one
                 if force or getattr(e, "code", 0) != 403:
                     raise
-        self.send_response(resp.status)
+        self.send_response(resp.getcode())
         for key in ("Content-Type", "Content-Length", "Content-Range", "Accept-Ranges"):
             if resp.headers.get(key):
                 self.send_header(key, resp.headers[key])
@@ -182,8 +205,7 @@ def _startServer():
     global _server
     with _lock:
         if _server is None:
-            server = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
-            server.daemon_threads = True
+            server = _ThreadingServer(("127.0.0.1", 0), _Handler)
             thread = threading.Thread(target=server.serve_forever, name="E2iVidxgo")
             thread.daemon = True
             thread.start()

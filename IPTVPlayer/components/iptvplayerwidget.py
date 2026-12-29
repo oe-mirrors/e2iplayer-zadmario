@@ -2741,6 +2741,9 @@ class E2iPlayerWidget(Screen):
         if config.plugins.iptvplayer.set_curr_title.value:
             try:
                 from enigma import evfd
+            except ImportError:  # not in every image (DreamOS)
+                return
+            try:
                 title = CParsingHelper.getNormalizeStr(title)
                 evfd.getInstance().vfd_write_string(title[0:17])
             except Exception:
