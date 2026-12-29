@@ -21,7 +21,7 @@ from Plugins.Extensions.IPTVPlayer.tools.iptvtools import printDBG, printExc, Ge
                                                           GetE2VideoPolicy, SetE2VideoPolicy, GetDefaultLang, GetPolishSubEncoding, E2PrioFix, iptv_system, \
                                                           GetE2AudioCodecMixOption, SetE2AudioCodecMixOption, CreateTmpFile, GetTmpDir, IsExecutable, MapUcharEncoding, \
                                                           GetE2VideoModeChoices, GetE2VideoMode, SetE2VideoMode, StripColorCodes, \
-                                                          ExtePlayer3Cap, ExtePlayer3Version, GetFFprobePath
+                                                          ExtePlayer3Cap, ExtePlayer3Version, GetFFprobePath, GetGstIfdSrc
 from Plugins.Extensions.IPTVPlayer.tools.iptvsubtitles import IPTVSubtitlesHandler, IPTVEmbeddedSubtitlesHandler
 from Plugins.Extensions.IPTVPlayer.tools.iptvmoviemetadata import IPTVMovieMetaDataHandler
 from Plugins.Extensions.IPTVPlayer.components.iptvplayerinit import TranslateTXT as _
@@ -2909,11 +2909,13 @@ class IPTVExtMoviePlayer(Screen):
             if config.plugins.iptvplayer.GSTplayer_no_IFD.value == False:
                 cmd += ' %d ' % audioTrackIdx
 
-            # file download timeout
+            # file download timeout, 0 keeps gstplayer away from ifd://
+            timeout = 0
             if None != self.downloader and self.downloader.isDownloading():
-                timeout = self.gstAdditionalParams['file-download-timeout']
-            else:
-                timeout = 0
+                if not GetGstIfdSrc()[1]:
+                    printDBG("gstplayer: libgstifdsrc.so missing or not loadable, playing the buffer file without IFD")
+                else:
+                    timeout = self.gstAdditionalParams['file-download-timeout']
             cmd += ' {0} '.format(timeout)
 
             # file download live
