@@ -2792,6 +2792,9 @@ class E2iPlayerWidget(Screen):
                 isBufferingMode = self.checkBuffering(url)
             else:
                 isBufferingMode = self.activePlayer.get('buffering', self.checkBuffering(url))
+                if not isBufferingMode and url.startswith('merge://') and self._directPlayerValue() != 'exteplayer':
+                    # a player chosen "without buffering" for this host: only exteplayer3 joins separate video / audio
+                    isBufferingMode = True
             bufferingPath = config.plugins.iptvplayer.bufferingPath.value
             downloadingPath = config.plugins.iptvplayer.NaszaSciezka.value
             destinationPath = downloadingPath if recorderMode else bufferingPath

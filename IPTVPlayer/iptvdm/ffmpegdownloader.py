@@ -4,7 +4,9 @@
 #
 #  $Id$
 #
-#  Last Modified: 28.12.2026
+#  Last Modified: 30.12.2026
+#   - ffmpeg 3.0 (DreamOS): no -rw_timeout (3.1 and newer) and no -allowed_extensions, it stopped at once
+#  28.12.2026
 #   - the live check reads a local playlist from its file (was requested like a web address, traceback in the log)
 #  20.12.2026
 #   - a link's iptv_h264_level rewrites the SPS level (also buffered playback): the box decoders refuse level 6.0
@@ -218,25 +220,52 @@ class FFMPEGDownloader(BaseDownloader, SidecarMixin):
     def getName(self):
         return "ffmpeg"
 
-    # major version by ffmpeg path, 0 = unknown (a git build, no output)
-    ffmpegMajors = {}
+    # (major, minor) version by ffmpeg path, (0, 0) = unknown (a git build, no output): handled like a new one
+    ffmpegVersions = {}
+    # ffmpeg path -> its HLS demuxer has -allowed_extensions
+    ffmpegAllowedExt = {}
 
     @classmethod
-    def ffmpegMajor(cls, versionText=None):
+    def ffmpegVersion(cls, versionText=None):
         # versionText: the output of "ffmpeg -version" when it is there already, else ffmpeg is asked once
         path = DMHelper.GET_FFMPEG_PATH()
         if versionText is None:
-            if path in cls.ffmpegMajors:
-                return cls.ffmpegMajors[path]
-            versionText = ''
-            try:
-                proc = subprocess.Popen([path, '-version'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, close_fds=True)
-                versionText = proc.communicate()[0]
-            except Exception:
-                printExc()
-        found = re.search(r'ffmpeg version n?([0-9]+)\.', ensure_str(versionText or '', errors='ignore'))
-        cls.ffmpegMajors[path] = int(found.group(1)) if found else 0
-        return cls.ffmpegMajors[path]
+            if path in cls.ffmpegVersions:
+                return cls.ffmpegVersions[path]
+            versionText = cls._ffmpegOutput([path, '-version'])
+        found = re.search(r'ffmpeg version n?([0-9]+)\.([0-9]+)', ensure_str(versionText or '', errors='ignore'))
+        cls.ffmpegVersions[path] = (int(found.group(1)), int(found.group(2))) if found else (0, 0)
+        return cls.ffmpegVersions[path]
+
+    @staticmethod
+    def _ffmpegOutput(cmd):
+        try:
+            return subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, close_fds=True).communicate()[0]
+        except Exception:
+            printExc()
+        return ''
+
+    @classmethod
+    def _olderThan(cls, major, minor=0):
+        return (0, 0) < cls.ffmpegVersion() < (major, minor)
+
+    @classmethod
+    def _hasAllowedExtensions(cls):
+        # 3.0 has no such option, later 3.x releases got it in an update: the version does not tell, ffmpeg does
+        if not cls._olderThan(3, 4):
+            return True
+        path = DMHelper.GET_FFMPEG_PATH()
+        if path not in cls.ffmpegAllowedExt:
+            helpText = ensure_str(cls._ffmpegOutput([path, '-h', 'demuxer=hls']) or '', errors='ignore')
+            cls.ffmpegAllowedExt[path] = 'allowed_extensions' in helpText
+        return cls.ffmpegAllowedExt[path]
+
+    @classmethod
+    def _httpInputOpts(cls):
+        # fix 301226: ffmpeg before 3.1 (DreamOS 3.0) has no -rw_timeout: "Option not found"
+        if cls._olderThan(3, 1):
+            return cls.HTTP_INPUT_OPTS[:cls.HTTP_INPUT_OPTS.index('-rw_timeout')]
+        return cls.HTTP_INPUT_OPTS
 
     def isWorkingCorrectly(self, callBackFun):
         self.iptv_sys = iptv_system(DMHelper.GET_FFMPEG_PATH() + " -version 2>&1 ", boundFunction(self._checkWorkingCallBack, callBackFun))
@@ -254,7 +283,7 @@ class FFMPEGDownloader(BaseDownloader, SidecarMixin):
             else:
                 reason = data
         else:
-            self.ffmpegMajor(data)
+            self.ffmpegVersion(data)
         self.iptv_sys = None
         callBackFun(sts, reason)
 
@@ -310,7 +339,7 @@ class FFMPEGDownloader(BaseDownloader, SidecarMixin):
                     elif key == 'User-Agent':
                         cmdTab.extend(['-user_agent', meta[key]])
                     elif key == 'Referer':
-                        if 0 < self.ffmpegMajor() < 4:
+                        if self._olderThan(4):
                             # fix 291226: ffmpeg before 4.0 (DreamOS 3.0, VTi 15 3.4) has no -referer: "Option not found"
                             headers.append('%s: %s' % (key, meta[key]))
                         else:
@@ -361,7 +390,7 @@ class FFMPEGDownloader(BaseDownloader, SidecarMixin):
                         # (a local file has no user_agent / headers options: "Option not found", ffmpeg stops)
                         _addHttpOpts(cmdTab, oneMeta)
                     if str(oneUrl).lower().startswith(('http://', 'https://')):
-                        cmdTab.extend(self.HTTP_INPUT_OPTS)
+                        cmdTab.extend(self._httpInputOpts())
                     cmdTab.extend(self._localPlaylistOpts(oneUrl))
                     cmdTab.extend(['-i', oneUrl])
                     if 'audio' in item:
@@ -379,7 +408,7 @@ class FFMPEGDownloader(BaseDownloader, SidecarMixin):
                 url, httpParams = DMHelper.getDownloaderParamFromUrlWithMeta(tmpUri, True)
                 _addHttpOpts(cmdTab, httpParams)
                 if self.url.lower().startswith(('http://', 'https://')):
-                    cmdTab.extend(self.HTTP_INPUT_OPTS)
+                    cmdTab.extend(self._httpInputOpts())
             else:
                 url = self.url
             cmdTab.extend(self._localPlaylistOpts(url))
@@ -440,7 +469,7 @@ class FFMPEGDownloader(BaseDownloader, SidecarMixin):
             if '://' in extraUrl:
                 addHttpOpts(cmdTab, dict(meta))
             if extraUrl.lower().startswith(('http://', 'https://')):
-                cmdTab.extend(self.HTTP_INPUT_OPTS)
+                cmdTab.extend(self._httpInputOpts())
             cmdTab.extend(self._localPlaylistOpts(extraUrl))
             cmdTab.extend(['-i', extraUrl])
             opts += ['-map', '%d:a' % idx]
@@ -456,15 +485,18 @@ class FFMPEGDownloader(BaseDownloader, SidecarMixin):
         printDBG("FFMPEGDownloader::start %d further audio tracks %s" % (len(extras), [title for lang, title in tracks]))
         return opts
 
-    @staticmethod
-    def _localPlaylistOpts(url):
+    @classmethod
+    def _localPlaylistOpts(cls, url):
         # a playlist the plugin wrote itself (a local file) with http segments: ffmpeg opens the segments of a
         # local playlist only with "file,crypto,data" ("Protocol 'https' not on whitelist"), and a local key file
         # without a media extension not at all ("blocked for security reasons")
         url = str(url)
         if '://' in url or '.m3u8' not in url.lower():
             return []
-        return ['-protocol_whitelist', 'file,crypto,data,http,https,tcp,tls', '-allowed_extensions', 'ALL']
+        opts = ['-protocol_whitelist', 'file,crypto,data,http,https,tcp,tls']
+        if cls._hasAllowedExtensions():
+            opts += ['-allowed_extensions', 'ALL']
+        return opts
 
     def _getDuration(self, data):
         try:
